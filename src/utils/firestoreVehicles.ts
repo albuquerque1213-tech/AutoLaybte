@@ -1,6 +1,7 @@
 import {
   collection,
   deleteDoc,
+  deleteField,
   doc,
   limit,
   onSnapshot,
@@ -258,7 +259,7 @@ export function subscribeUserVehicles(
   onData: (vehicles: Vehicle[]) => void,
   onError?: (error: Error) => void
 ): Unsubscribe {
-  const q = query(collection(db, VEHICLES_COLLECTION), limit(100));
+  const q = query(collection(db, VEHICLES_COLLECTION), limit(500));
 
   return onSnapshot(
     q,
@@ -305,6 +306,7 @@ export async function updateVehicleInFirestore(vehicle: Vehicle): Promise<void> 
   try {
     await updateDoc(doc(db, VEHICLES_COLLECTION, cleanId), {
       ...mutable,
+      ...(mutable.imageUrl ? {} : { imageUrl: deleteField() }),
       updatedAt: serverTimestamp(),
     });
   } catch (error) {
@@ -339,6 +341,23 @@ export async function registerSaleInFirestore(
     await updateDoc(doc(db, VEHICLES_COLLECTION, cleanId), {
       status: 'vendido',
       sale: cleanSale,
+      updatedAt: serverTimestamp(),
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, path);
+  }
+}
+
+export async function revertSaleToStockInFirestore(
+  vehicleId: string,
+  nextStatus: Exclude<VehicleStatus, 'vendido'> = 'disponivel'
+): Promise<void> {
+  const cleanId = sanitizeDocumentId(vehicleId, 'veh');
+  const path = `${VEHICLES_COLLECTION}/${cleanId}`;
+  try {
+    await updateDoc(doc(db, VEHICLES_COLLECTION, cleanId), {
+      status: nextStatus,
+      sale: deleteField(),
       updatedAt: serverTimestamp(),
     });
   } catch (error) {

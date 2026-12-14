@@ -35,14 +35,15 @@ import {
 } from '../utils/plateLookup';
 import { CurrencyInput } from './CurrencyInput';
 import { MercosulPlate } from './MercosulPlate';
+import { VehiclePhoto } from './VehiclePhoto';
 
 interface CostManagementViewProps {
   vehicles: Vehicle[];
   editingVehicleId: string | null;
   canDelete?: boolean;
   onSelectEditingVehicle: (id: string | null) => void;
-  onSaveVehicle: (vehicle: Vehicle) => void;
-  onDeleteVehicle: (id: string) => void;
+  onSaveVehicle: (vehicle: Vehicle) => Promise<void>;
+  onDeleteVehicle: (id: string) => Promise<void>;
   onCancel: () => void;
 }
 
@@ -102,6 +103,9 @@ export function CostManagementView({
     existingVehicle ? structuredClone(existingVehicle) : createEmptyDraft()
   );
   const [errors, setErrors] = useState<Record<string, string>>({});
+  const [saving, setSaving] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+  const [saveError, setSaveError] = useState<string | null>(null);
   const [confirmingDelete, setConfirmingDelete] = useState(false);
   const [showMoreDetails, setShowMoreDetails] = useState(false);
   const [pendingFocusExpense, setPendingFocusExpense] = useState<{
@@ -142,6 +146,9 @@ export function CostManagementView({
       : null;
     setDraft(found ? structuredClone(found) : createEmptyDraft());
     setErrors({});
+    setSaving(false);
+    setDeleting(false);
+    setSaveError(null);
     setConfirmingDelete(false);
     setShowMoreDetails(false);
     setPendingFocusExpense(null);
@@ -466,8 +473,11 @@ export function CostManagementView({
     clearErrorKey(`exp_${expenseId}`);
   };
 
-  const validateAndSubmit = (event: React.FormEvent) => {
+  const validateAndSubmit = async (event: React.FormEvent) => {
     event.preventDefault();
+    if (saving || deleting) return;
+    setSaveError(null);
+
     const preparedExpenses = draft.expenses
       .filter((exp) => exp.description.trim() !== '' || exp.amount > 0)
       .map((exp) => ({
@@ -475,25 +485,41 @@ export function CostManagementView({
         description: exp.description.trim() || EXPENSE_CATEGORY_LABELS[exp.category],
       }));
 
+    const cleanImageUrl = draft.imageUrl?.trim() || '';
     const normalizedDraft: Vehicle = {
       ...draft,
       plate: normalizePlate(draft.plate),
       brand: draft.brand.trim(),
       model: draft.model.trim(),
       color: draft.color.trim() || 'Não informada',
+      imageUrl: cleanImageUrl || undefined,
       expenses: preparedExpenses,
     };
 
     const nextErrors = validateVehicleDraft(normalizedDraft, vehicles);
+    if (cleanImageUrl.length > 500) {
+      nextErrors.imageUrl = 'O link da foto deve ter no máximo 500 caracteres.';
+    }
     if (Object.keys(nextErrors).length > 0) {
       setErrors(nextErrors);
-      if (nextErrors.yearFab || nextErrors.yearModel) {
+      if (nextErrors.yearFab || nextErrors.yearModel || nextErrors.imageUrl) {
         setShowMoreDetails(true);
       }
       return;
     }
 
-    onSaveVehicle(normalizedDraft);
+    setSaving(true);
+    try {
+      await onSaveVehicle(normalizedDraft);
+    } catch (error) {
+      setSaveError(
+        error instanceof Error
+          ? error.message
+          : 'Não foi possível salvar no Firebase. Verifique sua conexão e tente novamente.'
+      );
+    } finally {
+      setSaving(false);
+    }
   };
 
   return (
@@ -698,7 +724,7 @@ export function CostManagementView({
                   >
                     {showMoreDetails
                       ? 'Ocultar detalhes'
-                      : `Detalhes (${draft.yearFab}/${draft.yearModel}${draft.color ? ` · ${draft.color}` : ''}${draft.mileage > 0 ? ` · ${formatMileage(draft.mileage)}` : ''})`}
+                      : `Detalhes (${draft.yearFab}/${draft.yearModel}${draft.color ? ` · ${draft.color}` : ''}${draft.mileage > 0 ? ` · ${formatMileage(draft.mileage)}` : ''}${draft.imageUrl?.trim() ? ' · Com foto' : ''})`}
                   </button>
                 </div>
               </div>
@@ -791,6 +817,44 @@ export function CostManagementView({
                       onChange={(e) => handleFieldChange('entryDate', e.target.value)}
                       className="mt-1 w-full rounded-lg border border-slate-200 bg-white px-2 py-2 text-xs text-slate-900 focus:border-slate-900 focus:outline-none"
                     />
+                  </div>
+
+                  <div className="sm:col-span-6">
+                    <label htmlFor="veh-image-url" className="block text-xs font-medium text-slate-600">
+                      Foto do veículo (URL opcional)
+                    </label>
+                    <div className="mt-1 flex flex-wrap items-center gap-3">
+                      <div className="h-12 w-16 shrink-0 overflow-hidden rounded-lg border border-slate-200 bg-slate-100">
+                        <VehiclePhoto
+                          key={draft.imageUrl || 'empty'}
+                          imageUrl={draft.imageUrl?.trim() || undefined}
+                          brand={draft.brand || 'Veículo'}
+                          model={draft.model}
+                          color={draft.color}
+                        />
+                      </div>
+                      <input
+                        id="veh-image-url"
+                        type="url"
+                        maxLength={500}
+                        value={draft.imageUrl ?? ''}
+                        onChange={(e) => handleFieldChange('imageUrl', e.target.value)}
+                        placeholder="https://exemplo.com/foto-do-carro.jpg"
+                        className="min-w-0 flex-1 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs text-slate-900 placeholder:text-slate-300 focus:border-slate-900 focus:outline-none"
+                      />
+                      {draft.imageUrl && (
+                        <button
+                          type="button"
+                          onClick={() => handleFieldChange('imageUrl', '')}
+                          className="cursor-pointer rounded-lg border border-slate-200 bg-white px-2.5 py-2 text-xs font-medium text-slate-600 hover:bg-slate-50 hover:text-slate-900"
+                        >
+                          Limpar
+                        </button>
+                      )}
+                    </div>
+                    {errors.imageUrl && (
+                      <p className="mt-1 text-xs font-medium text-red-600">{errors.imageUrl}</p>
+                    )}
                   </div>
                 </>
               )}
@@ -1018,7 +1082,7 @@ export function CostManagementView({
                     placeholder="68.000,00"
                   />
                 </div>
-                {fipeRefPrice !== null && fipeRefPrice > 0 && (
+                {fipeRefPrice !== null && fipeRefPrice > 0 ? (
                   <div
                     data-testid="fipe-ref-hint"
                     className="mt-1.5 flex items-center justify-between gap-2"
@@ -1037,6 +1101,22 @@ export function CostManagementView({
                       </button>
                     )}
                   </div>
+                ) : (
+                  isEditing &&
+                  !isSold &&
+                  isValidBrazilianPlate(draft.plate) && (
+                    <div className="mt-1.5 flex items-center justify-between gap-2">
+                      <span className="text-[11px] text-slate-400">Sem FIPE salva</span>
+                      <button
+                        type="button"
+                        disabled={plateLookupStatus === 'loading'}
+                        onClick={() => void handleLookupPlate()}
+                        className="cursor-pointer text-[11px] font-medium text-blue-700 hover:underline disabled:opacity-50"
+                      >
+                        {plateLookupStatus === 'loading' ? 'Consultando...' : 'Atualizar FIPE'}
+                      </button>
+                    </div>
+                  )
                 )}
                 {errors.purchaseCost && (
                   <p className="mt-1 text-xs font-medium text-red-600">{errors.purchaseCost}</p>
@@ -1347,6 +1427,15 @@ export function CostManagementView({
             )}
 
             <div className="mt-6 space-y-2 border-t border-slate-100 pt-4">
+              {saveError && (
+                <p
+                  role="alert"
+                  className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs font-medium text-red-700"
+                >
+                  {saveError}
+                </p>
+              )}
+
               {isSold ? (
                 <p className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-center text-xs text-slate-600">
                   Veículo vendido — registro finalizado para edição (você pode excluir abaixo se necessário).
@@ -1354,17 +1443,29 @@ export function CostManagementView({
               ) : (
                 <button
                   type="submit"
-                  className="inline-flex w-full cursor-pointer items-center justify-center gap-2 rounded-lg bg-slate-900 px-4 py-2.5 text-sm font-medium text-white transition-colors hover:bg-slate-800"
+                  disabled={saving || deleting}
+                  className="inline-flex w-full cursor-pointer items-center justify-center gap-2 rounded-lg bg-slate-900 px-4 py-2.5 text-sm font-medium text-white transition-colors hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-60"
                 >
-                  <Check className="h-4 w-4" aria-hidden="true" />
-                  <span>{isEditing ? 'Salvar Alterações' : 'Cadastrar Veículo'}</span>
+                  {saving ? (
+                    <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+                  ) : (
+                    <Check className="h-4 w-4" aria-hidden="true" />
+                  )}
+                  <span>
+                    {saving
+                      ? 'Salvando...'
+                      : isEditing
+                        ? 'Salvar Alterações'
+                        : 'Cadastrar Veículo'}
+                  </span>
                 </button>
               )}
 
               <button
                 type="button"
+                disabled={saving || deleting}
                 onClick={onCancel}
-                className="w-full cursor-pointer rounded-lg py-2 text-xs font-medium text-slate-500 transition-colors hover:text-slate-900"
+                className="w-full cursor-pointer rounded-lg py-2 text-xs font-medium text-slate-500 transition-colors hover:text-slate-900 disabled:opacity-50"
               >
                 {isSold ? 'Voltar' : 'Cancelar'}
               </button>
@@ -1378,13 +1479,29 @@ export function CostManagementView({
                     <div className="flex items-center gap-2">
                       <button
                         type="button"
-                        onClick={() => onDeleteVehicle(existingVehicle.id)}
-                        className="cursor-pointer rounded bg-red-600 px-2.5 py-1 text-xs font-medium text-white hover:bg-red-700"
+                        disabled={deleting || saving}
+                        onClick={async () => {
+                          setDeleting(true);
+                          setSaveError(null);
+                          try {
+                            await onDeleteVehicle(existingVehicle.id);
+                          } catch (error) {
+                            setSaveError(
+                              error instanceof Error
+                                ? error.message
+                                : 'Não foi possível excluir o veículo.'
+                            );
+                          } finally {
+                            setDeleting(false);
+                          }
+                        }}
+                        className="cursor-pointer rounded bg-red-600 px-2.5 py-1 text-xs font-medium text-white hover:bg-red-700 disabled:opacity-50"
                       >
-                        Confirmar
+                        {deleting ? 'Excluindo...' : 'Confirmar'}
                       </button>
                       <button
                         type="button"
+                        disabled={deleting}
                         onClick={() => setConfirmingDelete(false)}
                         className="cursor-pointer text-xs text-slate-500 hover:text-slate-900"
                       >

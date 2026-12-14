@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  calculateFipeDifferencePercent,
   calculateInventoryKPIs,
   calculateMarginPercent,
   calculateVehiclePricing,
@@ -191,5 +192,13 @@ test('validateVehicleDraft checks year range and expense descriptions with amoun
   assert.ok(errs.yearModel);
   assert.ok(errs.exp_e1);
   assert.equal(calculateMarginPercent(10000, 100000), 10);
+});
+
+test('calculateFipeDifferencePercent computes signed percentage vs FIPE', () => {
+  assert.equal(calculateFipeDifferencePercent(95000, 100000), -5);
+  assert.equal(calculateFipeDifferencePercent(104500, 100000), 4.5);
+  assert.equal(calculateFipeDifferencePercent(100000, 100000), 0);
+  assert.equal(calculateFipeDifferencePercent(95000, undefined), null);
+  assert.equal(calculateFipeDifferencePercent(95000, 0), null);
 });
 

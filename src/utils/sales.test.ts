@@ -4,6 +4,7 @@ import { SEED_VEHICLES } from '../data/seedVehicles';
 import {
   calculateSalesDashboardMetrics,
   calculateSoldVehicleItem,
+  filterVehiclesBySalePeriod,
   registerVehicleSale,
 } from './sales';
 
@@ -51,4 +52,27 @@ test('registerVehicleSale transitions active vehicle to vendido with sale metada
     soldCivic,
   ]);
   assert.equal(updatedMetrics.soldCount, 3);
+});
+
+test('filterVehiclesBySalePeriod preserves active vehicles and filters sold vehicles by timeframe', () => {
+  const historicalSale = {
+    ...SEED_VEHICLES.find((v) => v.id === 'veh-polo-sold-05')!,
+    id: 'veh-old-sold',
+    sale: {
+      salePrice: 80000,
+      saleDate: '2025-10-15',
+      buyerName: 'Ana',
+      salesperson: 'Rafael Mendes',
+      paymentMethod: 'pix_ted' as const,
+    },
+  };
+  const dataset = [...SEED_VEHICLES, historicalSale];
+
+  // Reference 2026-12-14 -> mes_atual 2026-12 keeps 2 sold in Dec 2026 + 4 active = 6
+  const thisMonth = filterVehiclesBySalePeriod(dataset, 'mes_atual', '2026-12-14');
+  assert.equal(thisMonth.filter((v) => v.status === 'vendido').length, 2);
+  assert.equal(thisMonth.filter((v) => v.status !== 'vendido').length, 4);
+
+  const all = filterVehiclesBySalePeriod(dataset, 'todos', '2026-12-14');
+  assert.equal(all.filter((v) => v.status === 'vendido').length, 3);
 });

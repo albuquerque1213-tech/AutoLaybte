@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Database, LayoutGrid, List, Loader2, Plus, RotateCcw } from 'lucide-react';
 import { VEHICLE_STATUS_LABELS, type Vehicle, type VehicleStatus } from '../types/vehicle';
 import {
+  calculateFipeDifferencePercent,
   calculateInventoryKPIs,
   calculateVehiclePricing,
   formatBRL,
@@ -29,6 +30,7 @@ interface InventoryDashboardProps {
 
 type StatusFilterOption = VehicleStatus | 'todos';
 type ViewMode = 'grade' | 'lista';
+type CatalogSortOption = 'recentes' | 'menor_preco' | 'maior_preco' | 'abaixo_fipe' | 'mais_dias';
 
 export function InventoryDashboard({
   vehicles,
@@ -46,12 +48,36 @@ export function InventoryDashboard({
 }: InventoryDashboardProps) {
   const [searchQuery, setSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState<StatusFilterOption>('todos');
+  const [sortBy, setSortBy] = useState<CatalogSortOption>('recentes');
   const [viewMode, setViewMode] = useState<ViewMode>('grade');
   const [confirmingReset, setConfirmingReset] = useState(false);
 
   const kpis = calculateInventoryKPIs(vehicles);
   const spotlightMatches = searchVehicles(vehicles, searchQuery, 'todos');
-  const gridVehicles = searchVehicles(vehicles, searchQuery, statusFilter);
+  const filteredVehicles = searchVehicles(vehicles, searchQuery, statusFilter);
+  const gridVehicles =
+    sortBy === 'recentes'
+      ? filteredVehicles
+      : [...filteredVehicles].sort((a, b) => {
+          const pricingA = calculateVehiclePricing(a);
+          const pricingB = calculateVehiclePricing(b);
+          if (sortBy === 'menor_preco') {
+            return pricingA.suggestedPrice - pricingB.suggestedPrice;
+          }
+          if (sortBy === 'maior_preco') {
+            return pricingB.suggestedPrice - pricingA.suggestedPrice;
+          }
+          if (sortBy === 'mais_dias') {
+            return (a.entryDate || '').localeCompare(b.entryDate || '');
+          }
+          // abaixo_fipe: vehicles with FIPE first, lowest % diff first
+          const diffA = calculateFipeDifferencePercent(pricingA.suggestedPrice, a.fipePrice);
+          const diffB = calculateFipeDifferencePercent(pricingB.suggestedPrice, b.fipePrice);
+          if (diffA === null && diffB === null) return 0;
+          if (diffA === null) return 1;
+          if (diffB === null) return -1;
+          return diffA - diffB;
+        });
 
   const filterTabs: { id: StatusFilterOption; label: string; count: number }[] = [
     { id: 'todos', label: 'Todos', count: kpis.totalCount },
@@ -153,7 +179,21 @@ export function InventoryDashboard({
             })}
           </div>
 
-          <div className="flex items-center gap-3">
+          <div className="flex flex-wrap items-center gap-2.5">
+            <select
+              id="catalog-sort-select"
+              aria-label="Ordenar catálogo"
+              value={sortBy}
+              onChange={(e) => setSortBy(e.target.value as CatalogSortOption)}
+              className="cursor-pointer rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 focus:border-slate-900 focus:outline-none"
+            >
+              <option value="recentes">Mais recentes</option>
+              <option value="menor_preco">Menor preço</option>
+              <option value="maior_preco">Maior preço</option>
+              <option value="abaixo_fipe">Melhor vs FIPE</option>
+              <option value="mais_dias">Mais tempo no pátio</option>
+            </select>
+
             <span className="text-xs text-slate-400 tabular-nums">
               {gridVehicles.length}/{vehicles.length}
             </span>
@@ -285,6 +325,7 @@ export function InventoryDashboard({
                     <th scope="col" className="px-4 py-3">Status</th>
                     <th scope="col" className="px-4 py-3 text-right">Sugerido</th>
                     <th scope="col" className="px-4 py-3 text-right">Mínimo</th>
+                    <th scope="col" className="px-4 py-3 text-right">FIPE</th>
                     <th scope="col" className="px-4 py-3 text-right">Ações</th>
                   </tr>
                 </thead>
@@ -318,6 +359,32 @@ export function InventoryDashboard({
                         </td>
                         <td className="whitespace-nowrap px-4 py-3 text-right font-mono text-sm font-semibold text-amber-700 tabular-nums">
                           {formatBRL(pricing.minPrice)}
+                        </td>
+                        <td className="whitespace-nowrap px-4 py-3 text-right font-mono text-sm font-medium text-slate-600 tabular-nums">
+                          {vehicle.fipePrice && vehicle.fipePrice > 0 ? (
+                            <>
+                              <span>{formatBRL(vehicle.fipePrice)}</span>
+                              {(() => {
+                                const diff = calculateFipeDifferencePercent(
+                                  pricing.suggestedPrice,
+                                  vehicle.fipePrice
+                                );
+                                if (diff === null) return null;
+                                return (
+                                  <span
+                                    className={`block text-[11px] ${
+                                      diff <= 0 ? 'text-emerald-700' : 'text-slate-400'
+                                    }`}
+                                  >
+                                    {diff > 0 ? '+' : ''}
+                                    {diff.toFixed(1).replace('.', ',')}% vs FIPE
+                                  </span>
+                                );
+                              })()}
+                            </>
+                          ) : (
+                            '—'
+                          )}
                         </td>
                         <td className="whitespace-nowrap px-4 py-3 text-right">
                           <div className="inline-flex items-center gap-3">

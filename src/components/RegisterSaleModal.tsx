@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Check, CheckCircle2, AlertTriangle, X } from 'lucide-react';
+import { AlertCircle, AlertTriangle, Check, CheckCircle2, Loader2, X } from 'lucide-react';
 import {
   PAYMENT_METHOD_LABELS,
   type PaymentMethod,
@@ -19,15 +19,17 @@ interface RegisterSaleModalProps {
   isOpen: boolean;
   availableVehicles: Vehicle[];
   initialVehicleId: string | null;
+  editingVehicle?: Vehicle | null;
   knownSalespeople?: string[];
   onClose: () => void;
-  onConfirmSale: (vehicleId: string, sale: SaleRecord) => void;
+  onConfirmSale: (vehicleId: string, sale: SaleRecord) => Promise<void>;
 }
 
 export function RegisterSaleModal({
   isOpen,
   availableVehicles,
   initialVehicleId,
+  editingVehicle = null,
   knownSalespeople = [],
   onClose,
   onConfirmSale,
@@ -39,9 +41,32 @@ export function RegisterSaleModal({
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('financiamento');
   const [saleDate, setSaleDate] = useState(() => new Date().toISOString().slice(0, 10));
   const [errors, setErrors] = useState<Record<string, string>>({});
+  const [saving, setSaving] = useState(false);
+  const [submitError, setSubmitError] = useState<string | null>(null);
+
+  const isEditingSale = Boolean(editingVehicle && editingVehicle.status === 'vendido');
+  const selectableVehicles =
+    isEditingSale && editingVehicle ? [editingVehicle] : availableVehicles;
 
   useEffect(() => {
     if (!isOpen) return;
+    setSaving(false);
+    setSubmitError(null);
+    setErrors({});
+
+    if (editingVehicle && editingVehicle.status === 'vendido') {
+      const pricing = calculateVehiclePricing(editingVehicle);
+      setSelectedId(editingVehicle.id);
+      setSalePrice(editingVehicle.sale?.salePrice ?? pricing.suggestedPrice);
+      setBuyerName(editingVehicle.sale?.buyerName ?? '');
+      setSalesperson(editingVehicle.sale?.salesperson ?? '');
+      setPaymentMethod(editingVehicle.sale?.paymentMethod ?? 'financiamento');
+      setSaleDate(
+        editingVehicle.sale?.saleDate || new Date().toISOString().slice(0, 10)
+      );
+      return;
+    }
+
     const defaultCar =
       availableVehicles.find((v) => v.id === initialVehicleId) ??
       availableVehicles[0] ??
@@ -58,23 +83,22 @@ export function RegisterSaleModal({
     setSalesperson(knownSalespeople.length === 1 ? knownSalespeople[0] : '');
     setPaymentMethod('financiamento');
     setSaleDate(new Date().toISOString().slice(0, 10));
-    setErrors({});
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isOpen, initialVehicleId, availableVehicles]);
+  }, [isOpen, initialVehicleId, editingVehicle, availableVehicles]);
 
   useEffect(() => {
     if (!isOpen) return;
     const handleKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
+      if (e.key === 'Escape' && !saving) onClose();
     };
     window.addEventListener('keydown', handleKey);
     return () => window.removeEventListener('keydown', handleKey);
-  }, [isOpen, onClose]);
+  }, [isOpen, onClose, saving]);
 
   if (!isOpen) return null;
 
   const selectedVehicle =
-    availableVehicles.find((v) => v.id === selectedId) ?? null;
+    selectableVehicles.find((v) => v.id === selectedId) ?? null;
   const pricing = selectedVehicle
     ? calculateVehiclePricing(selectedVehicle)
     : null;
@@ -84,14 +108,16 @@ export function RegisterSaleModal({
 
   const handleVehicleChange = (newId: string) => {
     setSelectedId(newId);
-    const car = availableVehicles.find((v) => v.id === newId);
+    const car = selectableVehicles.find((v) => v.id === newId);
     if (car) {
       setSalePrice(calculateVehiclePricing(car).suggestedPrice);
     }
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (saving) return;
+
     const nextErrors: Record<string, string> = {};
     if (!selectedVehicle) {
       nextErrors.vehicle = 'Selecione um veículo disponível.';
@@ -108,19 +134,33 @@ export function RegisterSaleModal({
       return;
     }
 
-    onConfirmSale(selectedVehicle!.id, {
-      salePrice: roundBrl(salePrice),
-      saleDate,
-      buyerName: buyerName.trim() || 'Cliente Balcão',
-      salesperson: salesperson.trim(),
-      paymentMethod,
-    });
+    setSaving(true);
+    setSubmitError(null);
+    try {
+      await onConfirmSale(selectedVehicle!.id, {
+        salePrice: roundBrl(salePrice),
+        saleDate,
+        buyerName: buyerName.trim() || 'Cliente Balcão',
+        salesperson: salesperson.trim(),
+        paymentMethod,
+      });
+    } catch (err) {
+      setSubmitError(
+        err instanceof Error && err.message
+          ? err.message
+          : 'Não foi possível salvar a venda. Tente novamente.'
+      );
+    } finally {
+      setSaving(false);
+    }
   };
 
   return (
     <div
       className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/50 p-4 backdrop-blur-xs"
-      onClick={onClose}
+      onClick={() => {
+        if (!saving) onClose();
+      }}
     >
       <div
         role="dialog"
@@ -134,19 +174,20 @@ export function RegisterSaleModal({
             id="register-sale-title"
             className="font-display text-base font-bold text-slate-900"
           >
-            Registrar Venda
+            {isEditingSale ? 'Editar Venda' : 'Registrar Venda'}
           </h2>
           <button
             type="button"
+            disabled={saving}
             onClick={onClose}
             aria-label="Fechar registro de venda"
-            className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-900"
+            className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-900 disabled:cursor-not-allowed disabled:opacity-40"
           >
             <X className="h-4 w-4" aria-hidden="true" />
           </button>
         </div>
 
-        {availableVehicles.length === 0 ? (
+        {selectableVehicles.length === 0 ? (
           <div className="p-6 text-center">
             <p className="text-sm text-slate-600">
               Todos os veículos cadastrados já foram vendidos.
@@ -160,7 +201,16 @@ export function RegisterSaleModal({
             </button>
           </div>
         ) : (
-          <form onSubmit={handleSubmit} noValidate className="flex-1 space-y-4 overflow-y-auto p-6">
+          <form onSubmit={(e) => void handleSubmit(e)} noValidate className="flex-1 space-y-4 overflow-y-auto p-6">
+            {submitError && (
+              <div
+                role="alert"
+                className="flex items-start gap-2 rounded-lg border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs font-medium text-red-800"
+              >
+                <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-red-600" aria-hidden="true" />
+                <span>{submitError}</span>
+              </div>
+            )}
             <div>
               <label
                 htmlFor="sale-vehicle-select"
@@ -171,10 +221,11 @@ export function RegisterSaleModal({
               <select
                 id="sale-vehicle-select"
                 value={selectedId}
+                disabled={isEditingSale || saving}
                 onChange={(e) => handleVehicleChange(e.target.value)}
-                className="mt-1 w-full cursor-pointer rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm font-medium text-slate-900 focus:border-slate-900 focus:outline-none"
+                className="mt-1 w-full cursor-pointer rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm font-medium text-slate-900 focus:border-slate-900 focus:outline-none disabled:cursor-not-allowed disabled:bg-slate-50 disabled:text-slate-600"
               >
-                {availableVehicles.map((car) => (
+                {selectableVehicles.map((car) => (
                   <option key={car.id} value={car.id}>
                     {formatPlateDisplay(car.plate)} — {car.brand} {car.model}
                   </option>
@@ -406,17 +457,28 @@ export function RegisterSaleModal({
             <div className="flex items-center justify-end gap-3 border-t border-slate-100 pt-4">
               <button
                 type="button"
+                disabled={saving}
                 onClick={onClose}
-                className="cursor-pointer rounded-lg border border-slate-200 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
+                className="cursor-pointer rounded-lg border border-slate-200 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50"
               >
                 Cancelar
               </button>
               <button
                 type="submit"
-                className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg bg-slate-900 px-5 py-2 text-sm font-semibold text-white hover:bg-slate-800"
+                disabled={saving}
+                className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg bg-slate-900 px-5 py-2 text-sm font-semibold text-white hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-60"
               >
-                <Check className="h-4 w-4" aria-hidden="true" />
-                <span>Confirmar Venda</span>
+                {saving ? (
+                  <>
+                    <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+                    <span>Salvando...</span>
+                  </>
+                ) : (
+                  <>
+                    <Check className="h-4 w-4" aria-hidden="true" />
+                    <span>{isEditingSale ? 'Salvar Alterações' : 'Confirmar Venda'}</span>
+                  </>
+                )}
               </button>
             </div>
           </form>

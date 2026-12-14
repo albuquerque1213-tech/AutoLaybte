@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { onAuthStateChanged, signInWithPopup, signOut, type User } from 'firebase/auth';
-import { CheckCircle2, Loader2, LogIn, LogOut, ShieldAlert } from 'lucide-react';
+import { AlertCircle, CheckCircle2, Loader2, X } from 'lucide-react';
 import { auth, googleProvider } from './firebase';
 import {
   getPermissionsForRole,
@@ -23,6 +23,7 @@ import {
   deleteVehicleFromFirestore,
   importVehiclesToFirestore,
   registerSaleInFirestore,
+  revertSaleToStockInFirestore,
   seedSampleVehiclesInFirestore,
   subscribeUserVehicles,
   updateVehicleInFirestore,
@@ -39,6 +40,29 @@ import { SalesDetailModal } from './components/SalesDetailModal';
 import { RegisterSaleModal } from './components/RegisterSaleModal';
 import { OwnerDashboardView } from './components/OwnerDashboardView';
 import { UserManagementView } from './components/UserManagementView';
+import { AccessRestrictedScreen, LoginScreen } from './components/LoginScreen';
+
+function formatActionError(error: unknown, fallback: string): string {
+  const raw = error instanceof Error ? error.message : String(error ?? '');
+  let inner = raw;
+  try {
+    const parsed = JSON.parse(raw) as { error?: unknown };
+    if (parsed && typeof parsed.error === 'string') {
+      inner = parsed.error;
+    }
+  } catch {
+    // plain message
+  }
+
+  const lower = inner.toLowerCase();
+  if (lower.includes('permission') || lower.includes('insufficient')) {
+    return 'Permissão insuficiente para concluir esta operação no banco de dados.';
+  }
+  if (lower.includes('offline') || lower.includes('network') || lower.includes('unavailable')) {
+    return 'Sem conexão com o servidor. Verifique sua internet e tente novamente.';
+  }
+  return fallback;
+}
 
 export default function App() {
   const [authReady, setAuthReady] = useState(false);
@@ -54,7 +78,7 @@ export default function App() {
   const [vehicles, setVehicles] = useState<Vehicle[]>([]);
   const [vehiclesLoading, setVehiclesLoading] = useState(true);
   const [seeding, setSeeding] = useState(false);
-  const [asyncError, setAsyncError] = useState<Error | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
   const [localVehiclesCount] = useState<number>(() => readExistingLocalVehicles().length);
 
   const [activeTab, setActiveTab] = useState<ActiveTab>('estoque');
@@ -62,6 +86,7 @@ export default function App() {
   const [editingVehicleId, setEditingVehicleId] = useState<string | null>(null);
   const [registerSaleOpen, setRegisterSaleOpen] = useState(false);
   const [saleVehicleId, setSaleVehicleId] = useState<string | null>(null);
+  const [editingSaleVehicleId, setEditingSaleVehicleId] = useState<string | null>(null);
   const [feedbackMessage, setFeedbackMessage] = useState<string | null>(null);
 
   useEffect(() => {
@@ -74,6 +99,7 @@ export default function App() {
         setAllowedUsers([]);
         setVehicles([]);
         setVehiclesLoading(false);
+        setActionError(null);
       }
     });
     return () => unsubscribe();
@@ -94,7 +120,9 @@ export default function App() {
     setAccessChecked(false);
     if (isMasterUser) {
       void ensureMasterAdminDocument(normalizedUserEmail, user.displayName).catch((error) => {
-        setAsyncError(error instanceof Error ? error : new Error(String(error)));
+        setActionError(
+          formatActionError(error, 'Não foi possível sincronizar o perfil do Administrador Master.')
+        );
       });
     }
 
@@ -105,7 +133,10 @@ export default function App() {
         setAccessChecked(true);
       },
       (error) => {
-        setAsyncError(error);
+        setAccessChecked(true);
+        setActionError(
+          formatActionError(error, 'Falha ao verificar suas permissões de acesso.')
+        );
       }
     );
 
@@ -149,7 +180,10 @@ export default function App() {
         setVehiclesLoading(false);
       },
       (error) => {
-        setAsyncError(error);
+        setVehiclesLoading(false);
+        setActionError(
+          formatActionError(error, 'Erro ao carregar os veículos do estoque.')
+        );
       }
     );
     return () => unsubscribe();
@@ -170,7 +204,10 @@ export default function App() {
         setAllowedUsersLoading(false);
       },
       (error) => {
-        setAsyncError(error);
+        setAllowedUsersLoading(false);
+        setActionError(
+          formatActionError(error, 'Erro ao carregar a lista de usuários permitidos.')
+        );
       }
     );
     return () => unsubscribe();
@@ -181,10 +218,6 @@ export default function App() {
     const timer = window.setTimeout(() => setFeedbackMessage(null), 3500);
     return () => window.clearTimeout(timer);
   }, [feedbackMessage]);
-
-  if (asyncError) {
-    throw asyncError;
-  }
 
   const handleGoogleSignIn = async () => {
     setSigningIn(true);
@@ -212,15 +245,17 @@ export default function App() {
     setSelectedModalVehicleId(null);
     setEditingVehicleId(null);
     setRegisterSaleOpen(false);
+    setEditingSaleVehicleId(null);
+    setActionError(null);
     setActiveTab('estoque');
     await signOut(auth);
   };
 
   if (!authReady || (user && !accessChecked && !isMasterUser)) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-[#F8FAFC] px-4 text-slate-900">
+      <div className="flex min-h-screen items-center justify-center bg-[#F5F5F7] px-4 text-[#1D1D1F]">
         <div className="flex flex-col items-center gap-3 text-center">
-          <span className="font-display text-lg font-bold tracking-tight text-slate-900">
+          <span className="font-display text-lg font-bold tracking-tight text-[#1D1D1F]">
             AutoLaByte
           </span>
           <Loader2 className="h-5 w-5 animate-spin text-slate-400" aria-hidden="true" />
@@ -231,82 +266,29 @@ export default function App() {
 
   if (!user) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-[#F8FAFC] px-4 text-slate-900">
-        <div className="w-full max-w-sm rounded-2xl border border-slate-200 bg-white p-7 text-center shadow-xs">
-          <h1 className="font-display text-2xl font-bold tracking-tight text-slate-900">
-            AutoLaByte
-          </h1>
-          <p className="mt-2 text-xs leading-relaxed text-slate-500">
-            Entre com sua conta Google autorizada para acessar o sistema de estoque, custos e vendas.
-          </p>
-
-          {authError && (
-            <p
-              role="alert"
-              className="mt-4 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs font-medium text-red-700"
-            >
-              {authError}
-            </p>
-          )}
-
-          <button
-            type="button"
-            disabled={signingIn}
-            onClick={() => void handleGoogleSignIn()}
-            className="mt-6 inline-flex w-full cursor-pointer items-center justify-center gap-2 rounded-lg bg-slate-900 px-4 py-2.5 text-sm font-medium text-white transition-colors hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-60"
-          >
-            {signingIn ? (
-              <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
-            ) : (
-              <LogIn className="h-4 w-4" aria-hidden="true" />
-            )}
-            <span>{signingIn ? 'Conectando...' : 'Entrar com o Google'}</span>
-          </button>
-        </div>
-      </div>
+      <LoginScreen
+        signingIn={signingIn}
+        authError={authError}
+        onGoogleSignIn={() => void handleGoogleSignIn()}
+      />
     );
   }
 
   if (!accessGranted) {
-    const isInactive = Boolean(allowedProfile && !allowedProfile.active);
     return (
-      <div className="flex min-h-screen items-center justify-center bg-[#F8FAFC] px-4 text-slate-900">
-        <div className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-7 text-center shadow-xs">
-          <div className="mx-auto flex h-11 w-11 items-center justify-center rounded-full bg-amber-50 text-amber-700">
-            <ShieldAlert className="h-5 w-5" aria-hidden="true" />
-          </div>
-          <h1 className="mt-4 font-display text-lg font-bold tracking-tight text-slate-900">
-            Acesso Restrito / Aguardando Liberação
-          </h1>
-          <p className="mt-2 text-xs leading-relaxed text-slate-500">
-            {isInactive
-              ? 'O acesso da sua conta Google está temporariamente inativo no sistema.'
-              : 'Esta conta Google ainda não possui permissão cadastrada para acessar o AutoLaByte.'}
-          </p>
-          {normalizedUserEmail && (
-            <p className="mt-3 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 font-mono text-xs text-slate-700">
-              {normalizedUserEmail}
-            </p>
-          )}
-          <p className="mt-3 text-[11px] text-slate-400">
-            Solicite a liberação do seu e-mail ao Administrador Master.
-          </p>
-
-          <button
-            type="button"
-            onClick={() => void handleSignOut()}
-            className="mt-6 inline-flex w-full cursor-pointer items-center justify-center gap-2 rounded-lg border border-slate-200 bg-white px-4 py-2.5 text-sm font-medium text-slate-700 transition-colors hover:bg-slate-50 hover:text-slate-900"
-          >
-            <LogOut className="h-4 w-4" aria-hidden="true" />
-            <span>Sair da conta</span>
-          </button>
-        </div>
-      </div>
+      <AccessRestrictedScreen
+        email={normalizedUserEmail}
+        isInactive={Boolean(allowedProfile && !allowedProfile.active)}
+        onSignOut={() => void handleSignOut()}
+      />
     );
   }
 
   const modalVehicle = selectedModalVehicleId
     ? vehicles.find((v) => v.id === selectedModalVehicleId) ?? null
+    : null;
+  const editingSaleVehicle = editingSaleVehicleId
+    ? vehicles.find((v) => v.id === editingSaleVehicleId) ?? null
     : null;
 
   const availableToSell = vehicles.filter((v) => v.status !== 'vendido');
@@ -337,34 +319,81 @@ export default function App() {
 
   const handleOpenRegisterSale = (vehicle?: Vehicle) => {
     if (!permissions.canEdit) return;
+    setEditingSaleVehicleId(null);
     setSaleVehicleId(vehicle?.id ?? null);
     setRegisterSaleOpen(true);
   };
 
-  const handleConfirmSale = async (vehicleId: string, sale: SaleRecord) => {
+  const handleOpenEditSale = (vehicle: Vehicle) => {
+    if (effectiveRole !== 'ADMIN' || vehicle.status !== 'vendido') return;
+    setSelectedModalVehicleId(null);
+    setSaleVehicleId(null);
+    setEditingSaleVehicleId(vehicle.id);
+    setRegisterSaleOpen(true);
+  };
+
+  const handleConfirmSale = async (vehicleId: string, sale: SaleRecord): Promise<void> => {
     if (!permissions.canEdit) return;
+    const isEditing = editingSaleVehicleId === vehicleId;
+    if (isEditing && effectiveRole !== 'ADMIN') return;
+
     const target = vehicles.find((v) => v.id === vehicleId);
     const soldCarName = target ? `${target.brand} ${target.model}` : '';
+    setActionError(null);
     try {
       await registerSaleInFirestore(vehicleId, sale);
       setRegisterSaleOpen(false);
       setSaleVehicleId(null);
+      setEditingSaleVehicleId(null);
       setActiveTab('vendas');
       setFeedbackMessage(
-        soldCarName
-          ? `Venda de ${soldCarName} registrada no Firebase.`
-          : 'Venda registrada no Firebase.'
+        isEditing
+          ? soldCarName
+            ? `Dados da venda de ${soldCarName} atualizados.`
+            : 'Dados da venda atualizados.'
+          : soldCarName
+            ? `Venda de ${soldCarName} registrada no Firebase.`
+            : 'Venda registrada no Firebase.'
       );
     } catch (error) {
-      setAsyncError(error instanceof Error ? error : new Error(String(error)));
+      const msg = formatActionError(
+        error,
+        'Não foi possível registrar a venda. Verifique os dados e tente novamente.'
+      );
+      setActionError(msg);
+      throw new Error(msg);
     }
   };
 
-  const handleSaveVehicle = async (saved: Vehicle) => {
+  const handleRevertSale = async (vehicleId: string): Promise<void> => {
+    if (effectiveRole !== 'ADMIN') return;
+    const target = vehicles.find((v) => v.id === vehicleId);
+    const carName = target ? `${target.brand} ${target.model}` : '';
+    setActionError(null);
+    try {
+      await revertSaleToStockInFirestore(vehicleId, 'disponivel');
+      setSelectedModalVehicleId(null);
+      setFeedbackMessage(
+        carName
+          ? `Venda de ${carName} estornada e veículo devolvido ao estoque.`
+          : 'Venda estornada e veículo devolvido ao estoque.'
+      );
+    } catch (error) {
+      const msg = formatActionError(
+        error,
+        'Não foi possível estornar a venda para o estoque.'
+      );
+      setActionError(msg);
+      throw new Error(msg);
+    }
+  };
+
+  const handleSaveVehicle = async (saved: Vehicle): Promise<void> => {
     const exists = vehicles.some((v) => v.id === saved.id);
     if (exists && !permissions.canEdit) return;
     if (!exists && !permissions.canCreate) return;
 
+    setActionError(null);
     try {
       if (exists) {
         await updateVehicleInFirestore(saved);
@@ -377,19 +406,30 @@ export default function App() {
         `${saved.brand} ${saved.model} salvo no Firebase com sucesso.`
       );
     } catch (error) {
-      setAsyncError(error instanceof Error ? error : new Error(String(error)));
+      const msg = formatActionError(
+        error,
+        'Não foi possível salvar o veículo. Seus dados continuam no formulário.'
+      );
+      setActionError(msg);
+      throw new Error(msg);
     }
   };
 
-  const handleDeleteVehicle = async (id: string) => {
+  const handleDeleteVehicle = async (id: string): Promise<void> => {
     if (!permissions.canDelete) return;
+    setActionError(null);
     try {
       await deleteVehicleFromFirestore(id);
       setActiveTab('estoque');
       setEditingVehicleId(null);
       setFeedbackMessage('Veículo removido do estoque.');
     } catch (error) {
-      setAsyncError(error instanceof Error ? error : new Error(String(error)));
+      const msg = formatActionError(
+        error,
+        'Não foi possível excluir o veículo do estoque.'
+      );
+      setActionError(msg);
+      throw new Error(msg);
     }
   };
 
@@ -401,16 +441,20 @@ export default function App() {
       handleOpenRegisterSale(target);
       return;
     }
+    setActionError(null);
     try {
       await updateVehicleStatusInFirestore(vehicleId, status);
     } catch (error) {
-      setAsyncError(error instanceof Error ? error : new Error(String(error)));
+      setActionError(
+        formatActionError(error, 'Não foi possível atualizar o status do veículo.')
+      );
     }
   };
 
   const handleResetSeed = async () => {
     if (!permissions.canSeedOrImport) return;
     setSeeding(true);
+    setActionError(null);
     try {
       const added = await seedSampleVehiclesInFirestore(user.uid, vehicles);
       setSelectedModalVehicleId(null);
@@ -420,7 +464,9 @@ export default function App() {
           : 'Todos os veículos de exemplo já estão no seu estoque.'
       );
     } catch (error) {
-      setAsyncError(error instanceof Error ? error : new Error(String(error)));
+      setActionError(
+        formatActionError(error, 'Não foi possível adicionar os veículos de exemplo.')
+      );
     } finally {
       setSeeding(false);
     }
@@ -431,6 +477,7 @@ export default function App() {
     const localVehicles = readExistingLocalVehicles();
     if (localVehicles.length === 0) return;
     setSeeding(true);
+    setActionError(null);
     try {
       const imported = await importVehiclesToFirestore(user.uid, localVehicles, vehicles);
       setFeedbackMessage(
@@ -439,7 +486,9 @@ export default function App() {
           : 'Os veículos locais já estão sincronizados.'
       );
     } catch (error) {
-      setAsyncError(error instanceof Error ? error : new Error(String(error)));
+      setActionError(
+        formatActionError(error, 'Não foi possível importar os veículos locais.')
+      );
     } finally {
       setSeeding(false);
     }
@@ -483,6 +532,26 @@ export default function App() {
       />
 
       <main className="mx-auto max-w-[1160px] px-4 py-6 sm:px-6">
+        {actionError && (
+          <div
+            role="alert"
+            className="mb-6 flex items-center justify-between gap-3 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-medium text-red-900"
+          >
+            <div className="flex items-center gap-2.5">
+              <AlertCircle className="h-4 w-4 shrink-0 text-red-600" aria-hidden="true" />
+              <span>{actionError}</span>
+            </div>
+            <button
+              type="button"
+              onClick={() => setActionError(null)}
+              aria-label="Dispensar aviso de erro"
+              className="flex h-7 w-7 shrink-0 cursor-pointer items-center justify-center rounded-lg text-red-700 transition-colors hover:bg-red-100"
+            >
+              <X className="h-4 w-4" aria-hidden="true" />
+            </button>
+          </div>
+        )}
+
         {feedbackMessage && (
           <div
             role="status"
@@ -539,8 +608,8 @@ export default function App() {
             editingVehicleId={editingVehicleId}
             canDelete={permissions.canDelete}
             onSelectEditingVehicle={setEditingVehicleId}
-            onSaveVehicle={(v) => void handleSaveVehicle(v)}
-            onDeleteVehicle={(id) => void handleDeleteVehicle(id)}
+            onSaveVehicle={handleSaveVehicle}
+            onDeleteVehicle={handleDeleteVehicle}
             onCancel={() => {
               setActiveTab('estoque');
               setEditingVehicleId(null);
@@ -563,10 +632,13 @@ export default function App() {
       <SalesDetailModal
         vehicle={modalVehicle}
         canEdit={permissions.canEdit}
+        isAdmin={effectiveRole === 'ADMIN'}
         onClose={() => setSelectedModalVehicleId(null)}
         onEditCosts={handleEditCosts}
         onChangeStatus={(id, status) => void handleChangeStatus(id, status)}
         onRegisterSale={handleOpenRegisterSale}
+        onEditSale={handleOpenEditSale}
+        onRevertSale={handleRevertSale}
       />
 
       {permissions.canEdit && (
@@ -574,12 +646,14 @@ export default function App() {
           isOpen={registerSaleOpen}
           availableVehicles={availableToSell}
           initialVehicleId={saleVehicleId}
+          editingVehicle={editingSaleVehicle}
           knownSalespeople={knownSalespeople}
           onClose={() => {
             setRegisterSaleOpen(false);
             setSaleVehicleId(null);
+            setEditingSaleVehicleId(null);
           }}
-          onConfirmSale={(id, sale) => void handleConfirmSale(id, sale)}
+          onConfirmSale={handleConfirmSale}
         />
       )}
     </div>

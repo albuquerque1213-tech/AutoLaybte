@@ -1,9 +1,12 @@
 import { useEffect, useState } from 'react';
 import {
   CheckCircle2,
+  Loader2,
   Lock,
   LockOpen,
+  Pencil,
   ReceiptText,
+  RotateCcw,
   SlidersHorizontal,
   Wrench,
   X,
@@ -28,33 +31,45 @@ import { VehiclePhoto } from './VehiclePhoto';
 interface SalesDetailModalProps {
   vehicle: Vehicle | null;
   canEdit?: boolean;
+  isAdmin?: boolean;
   onClose: () => void;
   onEditCosts: (vehicle: Vehicle) => void;
   onChangeStatus: (vehicleId: string, status: VehicleStatus) => void;
   onRegisterSale?: (vehicle: Vehicle) => void;
+  onEditSale?: (vehicle: Vehicle) => void;
+  onRevertSale?: (vehicleId: string) => Promise<void>;
 }
 
 export function SalesDetailModal({
   vehicle,
   canEdit = true,
+  isAdmin = false,
   onClose,
   onEditCosts,
   onChangeStatus,
   onRegisterSale,
+  onEditSale,
+  onRevertSale,
 }: SalesDetailModalProps) {
   const [managerMode, setManagerMode] = useState(false);
+  const [confirmingRevert, setConfirmingRevert] = useState(false);
+  const [reverting, setReverting] = useState(false);
+  const [revertError, setRevertError] = useState<string | null>(null);
 
   useEffect(() => {
     if (!vehicle) return;
     setManagerMode(false);
+    setConfirmingRevert(false);
+    setReverting(false);
+    setRevertError(null);
     const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
+      if (event.key === 'Escape' && !reverting) {
         onClose();
       }
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [vehicle, onClose]);
+  }, [vehicle, onClose, reverting]);
 
   if (!vehicle) return null;
 
@@ -63,7 +78,9 @@ export function SalesDetailModal({
   return (
     <div
       className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/50 p-4 backdrop-blur-xs"
-      onClick={onClose}
+      onClick={() => {
+        if (!reverting) onClose();
+      }}
     >
       <div
         role="dialog"
@@ -92,9 +109,10 @@ export function SalesDetailModal({
 
           <button
             type="button"
+            disabled={reverting}
             onClick={onClose}
             aria-label="Fechar detalhes de venda"
-            className="flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-lg border border-slate-200 text-slate-500 transition-colors hover:bg-slate-50 hover:text-slate-900"
+            className="flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-lg border border-slate-200 text-slate-500 transition-colors hover:bg-slate-50 hover:text-slate-900 disabled:cursor-not-allowed disabled:opacity-40"
           >
             <X className="h-4 w-4" aria-hidden="true" />
           </button>
@@ -344,47 +362,130 @@ export function SalesDetailModal({
         </div>
 
         {/* Footer */}
-        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 bg-slate-50 px-6 py-4">
-          {canEdit ? (
-            <button
-              type="button"
-              onClick={() => {
-                onClose();
-                onEditCosts(vehicle);
-              }}
-              className="inline-flex cursor-pointer items-center gap-2 rounded-lg border border-slate-200 bg-white px-4 py-2 text-sm font-semibold text-slate-700 transition-colors hover:bg-slate-100 hover:text-slate-900"
-            >
-              <SlidersHorizontal className="h-4 w-4" aria-hidden="true" />
-              <span>
-                {vehicle.status === 'vendido' ? 'Ver Ficha / Custos' : 'Editar Custos e Margens'}
-              </span>
-            </button>
-          ) : (
-            <span className="text-xs text-slate-400">Modo somente leitura</span>
+        <div className="border-t border-slate-200 bg-slate-50 px-6 py-4">
+          {revertError && (
+            <p role="alert" className="mb-3 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs font-medium text-red-800">
+              {revertError}
+            </p>
           )}
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            {canEdit ? (
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  disabled={reverting}
+                  onClick={() => {
+                    onClose();
+                    onEditCosts(vehicle);
+                  }}
+                  className="inline-flex cursor-pointer items-center gap-2 rounded-lg border border-slate-200 bg-white px-4 py-2 text-sm font-semibold text-slate-700 transition-colors hover:bg-slate-100 hover:text-slate-900 disabled:cursor-not-allowed disabled:opacity-50"
+                >
+                  <SlidersHorizontal className="h-4 w-4" aria-hidden="true" />
+                  <span>
+                    {vehicle.status === 'vendido' ? 'Ver Ficha / Custos' : 'Editar Custos e Margens'}
+                  </span>
+                </button>
 
-          <div className="flex flex-wrap items-center gap-2.5">
-            {canEdit && vehicle.status !== 'vendido' && onRegisterSale && (
-              <button
-                type="button"
-                onClick={() => {
-                  onClose();
-                  onRegisterSale(vehicle);
-                }}
-                className="inline-flex cursor-pointer items-center gap-2 rounded-lg bg-emerald-700 px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-emerald-800"
-              >
-                <ReceiptText className="h-4 w-4" aria-hidden="true" />
-                <span>Registrar Venda</span>
-              </button>
+                {isAdmin && vehicle.status === 'vendido' && onEditSale && (
+                  <button
+                    type="button"
+                    disabled={reverting}
+                    onClick={() => onEditSale(vehicle)}
+                    className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3.5 py-2 text-sm font-semibold text-slate-700 transition-colors hover:bg-slate-100 hover:text-slate-900 disabled:cursor-not-allowed disabled:opacity-50"
+                  >
+                    <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
+                    <span>Editar Venda</span>
+                  </button>
+                )}
+
+                {isAdmin && vehicle.status === 'vendido' && onRevertSale && (
+                  confirmingRevert ? (
+                    <div className="inline-flex items-center gap-1.5 rounded-lg border border-red-200 bg-red-50 px-2.5 py-1.5">
+                      <button
+                        type="button"
+                        disabled={reverting}
+                        onClick={() => {
+                          setReverting(true);
+                          setRevertError(null);
+                          void onRevertSale(vehicle.id)
+                            .then(() => {
+                              onClose();
+                            })
+                            .catch((err) => {
+                              setRevertError(
+                                err instanceof Error && err.message
+                                  ? err.message
+                                  : 'Não foi possível estornar a venda.'
+                              );
+                              setConfirmingRevert(false);
+                            })
+                            .finally(() => {
+                              setReverting(false);
+                            });
+                        }}
+                        className="inline-flex cursor-pointer items-center gap-1.5 rounded-md bg-red-600 px-2.5 py-1 text-xs font-semibold text-white transition-colors hover:bg-red-700 disabled:cursor-not-allowed disabled:opacity-60"
+                      >
+                        {reverting ? (
+                          <>
+                            <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+                            <span>Estornando...</span>
+                          </>
+                        ) : (
+                          <span>Confirmar estorno</span>
+                        )}
+                      </button>
+                      <button
+                        type="button"
+                        disabled={reverting}
+                        onClick={() => setConfirmingRevert(false)}
+                        className="cursor-pointer px-2 py-1 text-xs font-medium text-slate-600 hover:text-slate-900 disabled:opacity-50"
+                      >
+                        Cancelar
+                      </button>
+                    </div>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setRevertError(null);
+                        setConfirmingRevert(true);
+                      }}
+                      className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-red-200 bg-white px-3.5 py-2 text-sm font-semibold text-red-700 transition-colors hover:bg-red-50"
+                    >
+                      <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+                      <span>Estornar Venda</span>
+                    </button>
+                  )
+                )}
+              </div>
+            ) : (
+              <span className="text-xs text-slate-400">Modo somente leitura</span>
             )}
 
-            <button
-              type="button"
-              onClick={onClose}
-              className="cursor-pointer rounded-lg bg-slate-900 px-5 py-2 text-sm font-semibold text-white transition-colors hover:bg-slate-800"
-            >
-              Fechar
-            </button>
+            <div className="flex flex-wrap items-center gap-2.5">
+              {canEdit && vehicle.status !== 'vendido' && onRegisterSale && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    onClose();
+                    onRegisterSale(vehicle);
+                  }}
+                  className="inline-flex cursor-pointer items-center gap-2 rounded-lg bg-emerald-700 px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-emerald-800"
+                >
+                  <ReceiptText className="h-4 w-4" aria-hidden="true" />
+                  <span>Registrar Venda</span>
+                </button>
+              )}
+
+              <button
+                type="button"
+                disabled={reverting}
+                onClick={onClose}
+                className="cursor-pointer rounded-lg bg-slate-900 px-5 py-2 text-sm font-semibold text-white transition-colors hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                Fechar
+              </button>
+            </div>
           </div>
         </div>
       </div>

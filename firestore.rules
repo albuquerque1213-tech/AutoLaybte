@@ -328,6 +328,13 @@ service cloud.firestore {
             incoming().status == 'vendido'
             && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'sale', 'updatedAt'])
           )
+          || (
+            isAdmin()
+            && existing().status == 'vendido'
+            && incoming().status in ['em_preparacao', 'disponivel']
+            && !('sale' in incoming())
+            && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'sale', 'updatedAt'])
+          )
         );
 
       allow delete: if isVerifiedUser()

@@ -41,6 +41,7 @@ export const SEED_VEHICLES: Vehicle[] = [
     ],
     minProfit: 5000,
     idealProfit: 10000,
+    fipePrice: 134500,
     imageUrl: '/src/assets/images/car_honda_civic_1797086175131.jpg',
   },
   {
@@ -77,6 +78,7 @@ export const SEED_VEHICLES: Vehicle[] = [
     ],
     minProfit: 5000,
     idealProfit: 10000,
+    fipePrice: 146800,
     imageUrl: '/src/assets/images/car_toyota_corolla_1797086175979.jpg',
   },
   {
@@ -113,6 +115,7 @@ export const SEED_VEHICLES: Vehicle[] = [
     ],
     minProfit: 5000,
     idealProfit: 10000,
+    fipePrice: 65900,
     imageUrl: '/src/assets/images/car_hyundai_hb20_1797086176335.jpg',
   },
   {
@@ -149,6 +152,7 @@ export const SEED_VEHICLES: Vehicle[] = [
     ],
     minProfit: 5000,
     idealProfit: 10000,
+    fipePrice: 142300,
     imageUrl: '/src/assets/images/car_jeep_compass_1797086179492.jpg',
   },
   {
@@ -185,6 +189,7 @@ export const SEED_VEHICLES: Vehicle[] = [
     ],
     minProfit: 5000,
     idealProfit: 10000,
+    fipePrice: 88400,
     sale: {
       salePrice: 86800,
       saleDate: '2026-12-09',
@@ -221,6 +226,7 @@ export const SEED_VEHICLES: Vehicle[] = [
     ],
     minProfit: 5000,
     idealProfit: 10000,
+    fipePrice: 92600,
     sale: {
       salePrice: 90900,
       saleDate: '2026-12-11',

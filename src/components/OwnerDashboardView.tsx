@@ -7,6 +7,11 @@ import {
   type SellerSortKey,
 } from '../utils/ownerDashboard';
 import { formatBRL, formatPlateDisplay } from '../utils/pricing';
+import {
+  SALE_PERIOD_LABELS,
+  filterVehiclesBySalePeriod,
+  type SalePeriodFilter,
+} from '../utils/sales';
 
 interface OwnerDashboardViewProps {
   vehicles: Vehicle[];
@@ -33,7 +38,9 @@ export function OwnerDashboardView({
 }: OwnerDashboardViewProps) {
   const [stockSort, setStockSort] = useState<StockSortKey>('dias');
   const [sellerSort, setSellerSort] = useState<SellerSortKey>('lucro');
-  const metrics = calculateOwnerDashboardMetrics(vehicles);
+  const [periodFilter, setPeriodFilter] = useState<SalePeriodFilter>('todos');
+  const filteredVehicles = filterVehiclesBySalePeriod(vehicles, periodFilter);
+  const metrics = calculateOwnerDashboardMetrics(filteredVehicles);
   const sortedSellers = sortSellerRanking(metrics.sellerRanking, sellerSort);
 
   const sortedStock = [...metrics.stockItems].sort((a, b) => {
@@ -63,8 +70,22 @@ export function OwnerDashboardView({
           </p>
         </div>
 
-        {canEdit && (
-          <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2.5">
+          <select
+            id="owner-period-filter"
+            aria-label="Filtrar período de vendas"
+            value={periodFilter}
+            onChange={(e) => setPeriodFilter(e.target.value as SalePeriodFilter)}
+            className="cursor-pointer rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-800 focus:border-slate-900 focus:outline-none"
+          >
+            {Object.entries(SALE_PERIOD_LABELS).map(([key, label]) => (
+              <option key={key} value={key}>
+                {label}
+              </option>
+            ))}
+          </select>
+
+          {canEdit && (
             <button
               type="button"
               onClick={onOpenRegisterSale}
@@ -74,8 +95,8 @@ export function OwnerDashboardView({
               <Plus className="h-3.5 w-3.5" aria-hidden="true" />
               <span>Registrar Venda</span>
             </button>
-          </div>
-        )}
+          )}
+        </div>
       </div>
 
       {/* Unified 4-Column Executive KPI Bar */}

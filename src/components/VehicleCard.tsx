@@ -1,5 +1,10 @@
 import { VEHICLE_STATUS_LABELS, type Vehicle } from '../types/vehicle';
-import { calculateVehiclePricing, formatBRL, formatMileage } from '../utils/pricing';
+import {
+  calculateFipeDifferencePercent,
+  calculateVehiclePricing,
+  formatBRL,
+  formatMileage,
+} from '../utils/pricing';
 import { MercosulPlate } from './MercosulPlate';
 import { VehiclePhoto } from './VehiclePhoto';
 
@@ -17,6 +22,7 @@ export function VehicleCard({
   onEditCosts,
 }: VehicleCardProps) {
   const pricing = calculateVehiclePricing(vehicle);
+  const fipeDiff = calculateFipeDifferencePercent(pricing.suggestedPrice, vehicle.fipePrice);
   const statusTone =
     vehicle.status === 'disponivel'
       ? 'text-emerald-700'
@@ -69,6 +75,29 @@ export function VehicleCard({
               <span className="block text-[11px] text-slate-400">Mínimo</span>
               <span className="font-mono text-base font-semibold text-amber-700 tabular-nums">
                 {formatBRL(pricing.minPrice)}
+              </span>
+            </div>
+          </div>
+          <div className="mt-2.5 flex items-center justify-between gap-2 border-t border-slate-100/80 pt-2">
+            <span className="text-[11px] text-slate-400">Tabela FIPE</span>
+            <div className="flex items-baseline gap-1.5">
+              {fipeDiff !== null && (
+                <span
+                  className={`font-mono text-[11px] font-medium tabular-nums ${
+                    fipeDiff <= 0 ? 'text-emerald-700' : 'text-slate-500'
+                  }`}
+                >
+                  {fipeDiff > 0 ? '+' : ''}
+                  {fipeDiff.toFixed(1).replace('.', ',')}%
+                </span>
+              )}
+              <span
+                data-testid={`card-fipe-price-${vehicle.plate}`}
+                className={`font-mono text-xs font-semibold tabular-nums ${
+                  vehicle.fipePrice && vehicle.fipePrice > 0 ? 'text-slate-700' : 'text-slate-300'
+                }`}
+              >
+                {vehicle.fipePrice && vehicle.fipePrice > 0 ? formatBRL(vehicle.fipePrice) : '—'}
               </span>
             </div>
           </div>

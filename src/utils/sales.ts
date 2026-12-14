@@ -6,6 +6,54 @@ import {
 } from '../types/vehicle';
 import { calculateVehiclePricing, roundBrl } from './pricing';
 
+export type SalePeriodFilter = 'todos' | '30d' | 'mes_atual' | 'ano_atual';
+
+export const SALE_PERIOD_LABELS: Record<SalePeriodFilter, string> = {
+  todos: 'Todo o período',
+  '30d': 'Últimos 30 dias',
+  mes_atual: 'Este mês',
+  ano_atual: 'Este ano',
+};
+
+export function filterVehiclesBySalePeriod(
+  vehicles: Vehicle[],
+  period: SalePeriodFilter,
+  referenceDateISO: string = new Date().toISOString().slice(0, 10)
+): Vehicle[] {
+  if (period === 'todos') return vehicles;
+  const refMatch = /^(\d{4})-(\d{2})-(\d{2})$/.exec(referenceDateISO);
+  if (!refMatch) return vehicles;
+
+  const refYear = refMatch[1];
+  const refMonth = `${refMatch[1]}-${refMatch[2]}`;
+  const refMs = Date.UTC(
+    Number.parseInt(refMatch[1], 10),
+    Number.parseInt(refMatch[2], 10) - 1,
+    Number.parseInt(refMatch[3], 10)
+  );
+  const cutoffMs = refMs - 30 * 24 * 60 * 60 * 1000;
+
+  return vehicles.filter((vehicle) => {
+    if (vehicle.status !== 'vendido') return true;
+    const saleDate = vehicle.sale?.saleDate || vehicle.entryDate;
+    if (!saleDate) return false;
+    if (period === 'mes_atual') {
+      return saleDate.startsWith(refMonth);
+    }
+    if (period === 'ano_atual') {
+      return saleDate.startsWith(refYear);
+    }
+    const saleMatch = /^(\d{4})-(\d{2})-(\d{2})$/.exec(saleDate);
+    if (!saleMatch) return false;
+    const saleMs = Date.UTC(
+      Number.parseInt(saleMatch[1], 10),
+      Number.parseInt(saleMatch[2], 10) - 1,
+      Number.parseInt(saleMatch[3], 10)
+    );
+    return saleMs >= cutoffMs && saleMs <= refMs;
+  });
+}
+
 export interface SoldVehicleItem {
   vehicle: Vehicle;
   totalInvested: number;

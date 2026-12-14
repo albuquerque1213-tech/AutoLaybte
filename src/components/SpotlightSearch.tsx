@@ -138,6 +138,14 @@ export function SpotlightSearch({
                         {formatBRL(pricing.minPrice)}
                       </span>
                     </div>
+                    {car.fipePrice && car.fipePrice > 0 && (
+                      <div className="hidden md:block">
+                        <span className="block text-[11px] text-slate-400">FIPE</span>
+                        <span className="font-mono text-sm font-medium text-slate-600 tabular-nums">
+                          {formatBRL(car.fipePrice)}
+                        </span>
+                      </div>
+                    )}
                   </div>
                 </button>
               );

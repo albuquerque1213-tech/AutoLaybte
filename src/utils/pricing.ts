@@ -206,6 +206,22 @@ export function calculateMarginPercent(profit: number, salePrice: number): numbe
   return roundBrl((profit / salePrice) * 100);
 }
 
+export function calculateFipeDifferencePercent(
+  price: number,
+  fipePrice?: number
+): number | null {
+  if (
+    !Number.isFinite(price) ||
+    price <= 0 ||
+    typeof fipePrice !== 'number' ||
+    !Number.isFinite(fipePrice) ||
+    fipePrice <= 0
+  ) {
+    return null;
+  }
+  return Math.round(((price - fipePrice) / fipePrice) * 1000) / 10;
+}
+
 export function validateVehicleDraft(
   draft: Vehicle,
   existingVehicles: Vehicle[],
