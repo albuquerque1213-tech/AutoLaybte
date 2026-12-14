@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Loader2, LogOut, ShieldAlert } from 'lucide-react';
+import { BrandLogo } from './BrandLogo';
 
 interface LoginScreenProps {
   signingIn: boolean;
@@ -72,9 +73,7 @@ export function LoginScreen({
     <div className="flex min-h-screen flex-col bg-[#F5F5F7] text-[#1D1D1F]">
       {/* Quiet Apple-style Header */}
       <header className="mx-auto flex w-full max-w-[1200px] items-center justify-between gap-8 px-6 py-6 sm:px-10">
-        <span className="font-display text-lg font-bold tracking-tight text-[#1D1D1F] whitespace-nowrap shrink-0">
-          AutoLaByte
-        </span>
+        <BrandLogo size="md" />
         <span className="text-xs font-medium text-slate-500 whitespace-nowrap shrink-0">
           Gestão Automotiva
         </span>
@@ -205,9 +204,7 @@ export function AccessRestrictedScreen({
   return (
     <div className="flex min-h-screen flex-col bg-[#F5F5F7] text-[#1D1D1F]">
       <header className="mx-auto flex w-full max-w-[1200px] items-center justify-between gap-8 px-6 py-6 sm:px-10">
-        <span className="font-display text-lg font-bold tracking-tight text-[#1D1D1F] whitespace-nowrap shrink-0">
-          AutoLaByte
-        </span>
+        <BrandLogo size="md" />
         <span className="text-xs font-medium text-slate-500 whitespace-nowrap shrink-0">
           Controle de Acesso
         </span>

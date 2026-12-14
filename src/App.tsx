@@ -41,6 +41,7 @@ import { RegisterSaleModal } from './components/RegisterSaleModal';
 import { OwnerDashboardView } from './components/OwnerDashboardView';
 import { UserManagementView } from './components/UserManagementView';
 import { AccessRestrictedScreen, LoginScreen } from './components/LoginScreen';
+import { BrandLogo } from './components/BrandLogo';
 
 function formatActionError(error: unknown, fallback: string): string {
   const raw = error instanceof Error ? error.message : String(error ?? '');
@@ -255,9 +256,7 @@ export default function App() {
     return (
       <div className="flex min-h-screen items-center justify-center bg-[#F5F5F7] px-4 text-[#1D1D1F]">
         <div className="flex flex-col items-center gap-3 text-center">
-          <span className="font-display text-lg font-bold tracking-tight text-[#1D1D1F]">
-            AutoLaByte
-          </span>
+          <BrandLogo size="lg" />
           <Loader2 className="h-5 w-5 animate-spin text-slate-400" aria-hidden="true" />
         </div>
       </div>

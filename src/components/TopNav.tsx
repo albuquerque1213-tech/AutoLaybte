@@ -1,5 +1,6 @@
 import { LogOut, Plus, Shield } from 'lucide-react';
 import { getPermissionsForRole, ROLE_LABELS, type UserRole } from '../types/auth';
+import { BrandLogo } from './BrandLogo';
 
 export type ActiveTab = 'controle' | 'estoque' | 'vendas' | 'custos' | 'usuarios';
 
@@ -47,9 +48,9 @@ export function TopNav({
         <button
           type="button"
           onClick={() => onSelectTab('estoque')}
-          className="order-1 cursor-pointer whitespace-nowrap shrink-0 text-left font-display text-base font-bold tracking-tight text-slate-900 sm:order-none focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-blue-600"
+          className="order-1 inline-flex cursor-pointer items-center whitespace-nowrap shrink-0 text-left sm:order-none focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-blue-600"
         >
-          AutoLaByte
+          <BrandLogo size="sm" />
         </button>
 
         <nav
