@@ -1,0 +1,6 @@
+{
+  "name": "AutoGestor Pro",
+  "description": "Gestão de estoque, custos reais e precificação inteligente para lojas de veículos seminovos.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

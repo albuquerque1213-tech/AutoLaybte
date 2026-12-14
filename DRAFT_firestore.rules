@@ -1,0 +1,338 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidEmailId(email) {
+      return email is string
+        && email.size() >= 5
+        && email.size() <= 128
+        && email == email.lower()
+        && email.matches('^[^/\\s@]+@[^/\\s@]+\\.[^/\\s@]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn()
+        && request.auth.token.email_verified == true
+        && 'email' in request.auth.token
+        && request.auth.token.email is string;
+    }
+
+    function callerEmail() {
+      return request.auth.token.email.lower();
+    }
+
+    function isMasterEmail() {
+      return isVerifiedUser() && callerEmail() == 'albuquerque1213@gmail.com';
+    }
+
+    function hasAllowedUserDoc() {
+      return isVerifiedUser()
+        && exists(/databases/$(database)/documents/allowed_users/$(callerEmail()));
+    }
+
+    function allowedUserDoc() {
+      return get(/databases/$(database)/documents/allowed_users/$(callerEmail())).data;
+    }
+
+    function userRole() {
+      return isMasterEmail()
+        ? 'ADMIN'
+        : (
+          hasAllowedUserDoc() && allowedUserDoc().active == true
+            ? allowedUserDoc().role
+            : 'NONE'
+        );
+    }
+
+    function isAdmin() {
+      return isMasterEmail() || userRole() == 'ADMIN';
+    }
+
+    function isEditorOrAdmin() {
+      return isAdmin() || userRole() == 'EDITOR';
+    }
+
+    function isViewerOrAbove() {
+      return isEditorOrAdmin() || userRole() == 'VIEWER';
+    }
+
+    function isValidAllowedUser(data) {
+      return data.keys().hasAll([
+          'email',
+          'name',
+          'role',
+          'active',
+          'isMaster',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'email',
+          'name',
+          'role',
+          'active',
+          'isMaster',
+          'createdAt',
+          'updatedAt'
+        ])
+        && isValidEmailId(data.email)
+        && data.name is string
+        && data.name.size() >= 1
+        && data.name.size() <= 100
+        && data.role in ['ADMIN', 'EDITOR', 'VIEWER']
+        && data.active is bool
+        && data.isMaster is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp
+        && (
+          (data.email == 'albuquerque1213@gmail.com'
+            && data.role == 'ADMIN'
+            && data.active == true
+            && data.isMaster == true)
+          || (data.email != 'albuquerque1213@gmail.com' && data.isMaster == false)
+        );
+    }
+
+    function isValidExpenseItem(exp) {
+      return exp is map
+        && exp.keys().hasAll(['id', 'category', 'description', 'amount'])
+        && exp.keys().hasOnly(['id', 'category', 'description', 'amount'])
+        && isValidId(exp.id)
+        && exp.category in ['mecanica', 'funilaria', 'estetica', 'documentacao', 'pneus_pecas', 'outros']
+        && exp.description is string
+        && exp.description.size() >= 1
+        && exp.description.size() <= 200
+        && exp.amount is number
+        && exp.amount >= 0
+        && exp.amount <= 50000000;
+    }
+
+    function isValidSale(sale) {
+      return sale is map
+        && sale.keys().hasAll(['salePrice', 'saleDate', 'buyerName', 'salesperson', 'paymentMethod'])
+        && sale.keys().hasOnly(['salePrice', 'saleDate', 'buyerName', 'salesperson', 'paymentMethod'])
+        && sale.salePrice is number
+        && sale.salePrice > 0
+        && sale.salePrice <= 50000000
+        && sale.saleDate is string
+        && sale.saleDate.size() == 10
+        && sale.saleDate.matches('^\\d{4}-\\d{2}-\\d{2}$')
+        && sale.buyerName is string
+        && sale.buyerName.size() >= 1
+        && sale.buyerName.size() <= 120
+        && sale.salesperson is string
+        && sale.salesperson.size() >= 1
+        && sale.salesperson.size() <= 120
+        && sale.paymentMethod in ['pix_ted', 'financiamento', 'troca_mais_volta', 'cartao_entrada'];
+    }
+
+    function isValidVehicle(data) {
+      return data.keys().hasAll([
+          'id',
+          'ownerId',
+          'plate',
+          'brand',
+          'model',
+          'yearFab',
+          'yearModel',
+          'color',
+          'mileage',
+          'entryDate',
+          'status',
+          'purchaseCost',
+          'expenses',
+          'minProfit',
+          'idealProfit',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id',
+          'ownerId',
+          'plate',
+          'brand',
+          'model',
+          'yearFab',
+          'yearModel',
+          'color',
+          'mileage',
+          'entryDate',
+          'status',
+          'purchaseCost',
+          'expenses',
+          'minProfit',
+          'idealProfit',
+          'fipePrice',
+          'imageUrl',
+          'sale',
+          'createdAt',
+          'updatedAt'
+        ])
+        && isValidId(data.id)
+        && isValidId(data.ownerId)
+        && data.plate is string
+        && data.plate.size() == 7
+        && data.plate.matches('^[A-Z0-9]{7}$')
+        && data.brand is string
+        && data.brand.size() >= 1
+        && data.brand.size() <= 80
+        && data.model is string
+        && data.model.size() >= 1
+        && data.model.size() <= 120
+        && data.yearFab is number
+        && data.yearFab >= 1980
+        && data.yearFab <= 2035
+        && data.yearModel is number
+        && data.yearModel >= data.yearFab
+        && data.yearModel <= data.yearFab + 1
+        && data.color is string
+        && data.color.size() >= 1
+        && data.color.size() <= 60
+        && data.mileage is number
+        && data.mileage >= 0
+        && data.mileage <= 2000000
+        && data.entryDate is string
+        && data.entryDate.size() == 10
+        && data.entryDate.matches('^\\d{4}-\\d{2}-\\d{2}$')
+        && data.status in ['em_preparacao', 'disponivel', 'vendido']
+        && data.purchaseCost is number
+        && data.purchaseCost > 0
+        && data.purchaseCost <= 50000000
+        && data.expenses is list
+        && data.expenses.size() <= 30
+        && (data.expenses.size() == 0 || isValidExpenseItem(data.expenses[0]))
+        && data.minProfit is number
+        && data.minProfit >= 0
+        && data.minProfit <= 50000000
+        && data.idealProfit is number
+        && data.idealProfit >= data.minProfit
+        && data.idealProfit <= 50000000
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp
+        && (!('fipePrice' in data) || (data.fipePrice is number && data.fipePrice >= 0 && data.fipePrice <= 50000000))
+        && (!('imageUrl' in data) || (data.imageUrl is string && data.imageUrl.size() <= 500))
+        && (
+          (data.status == 'vendido' && 'sale' in data && isValidSale(data.sale))
+          || (data.status in ['em_preparacao', 'disponivel'] && !('sale' in data))
+        );
+    }
+
+    match /allowed_users/{userEmail} {
+      allow get: if isVerifiedUser()
+        && isValidEmailId(userEmail)
+        && (userEmail == callerEmail() || isAdmin());
+
+      allow list: if isAdmin();
+
+      allow create: if isVerifiedUser()
+        && isValidEmailId(userEmail)
+        && isValidAllowedUser(incoming())
+        && incoming().email == userEmail
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin()
+          || (isMasterEmail() && userEmail == 'albuquerque1213@gmail.com')
+        );
+
+      allow update: if isVerifiedUser()
+        && isValidEmailId(userEmail)
+        && isValidAllowedUser(incoming())
+        && isAdmin()
+        && incoming().email == existing().email
+        && incoming().isMaster == existing().isMaster
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'role', 'active', 'updatedAt']);
+
+      allow delete: if isVerifiedUser()
+        && isValidEmailId(userEmail)
+        && isAdmin()
+        && userEmail != 'albuquerque1213@gmail.com'
+        && existing().isMaster != true;
+    }
+
+    match /vehicles/{vehicleId} {
+      allow get: if isVerifiedUser()
+        && isValidId(vehicleId)
+        && isViewerOrAbove();
+
+      allow list: if isVerifiedUser()
+        && isViewerOrAbove();
+
+      allow create: if isVerifiedUser()
+        && isValidId(vehicleId)
+        && isValidVehicle(incoming())
+        && isEditorOrAdmin()
+        && incoming().id == vehicleId
+        && incoming().ownerId == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isVerifiedUser()
+        && isValidId(vehicleId)
+        && isValidVehicle(incoming())
+        && isEditorOrAdmin()
+        && incoming().ownerId == existing().ownerId
+        && incoming().id == existing().id
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (existing().status != 'vendido' || isAdmin())
+        && (
+          (
+            incoming().status in ['em_preparacao', 'disponivel']
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'plate',
+              'brand',
+              'model',
+              'yearFab',
+              'yearModel',
+              'color',
+              'mileage',
+              'entryDate',
+              'status',
+              'purchaseCost',
+              'expenses',
+              'minProfit',
+              'idealProfit',
+              'fipePrice',
+              'imageUrl',
+              'updatedAt'
+            ])
+          )
+          || (
+            incoming().status in ['em_preparacao', 'disponivel']
+            && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])
+          )
+          || (
+            incoming().status == 'vendido'
+            && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'sale', 'updatedAt'])
+          )
+        );
+
+      allow delete: if isVerifiedUser()
+        && isValidId(vehicleId)
+        && isAdmin();
+    }
+  }
+}

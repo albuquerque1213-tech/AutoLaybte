@@ -1,0 +1,198 @@
+{
+  "entities": {
+    "Vehicle": {
+      "title": "Vehicle",
+      "description": "Veículo cadastrado no estoque da loja com custos de aquisição, despesas de preparação, metas de lucro e registro opcional de venda.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Identificador único do veículo",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerId": {
+          "type": "string",
+          "description": "UID do usuário que cadastrou o veículo",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "plate": {
+          "type": "string",
+          "description": "Placa brasileira normalizada (7 caracteres alfanuméricos)",
+          "minLength": 7,
+          "maxLength": 7,
+          "pattern": "^[A-Z0-9]{7}$"
+        },
+        "brand": {
+          "type": "string",
+          "description": "Marca do veículo",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "model": {
+          "type": "string",
+          "description": "Modelo e versão do veículo",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "yearFab": {
+          "type": "number",
+          "description": "Ano de fabricação"
+        },
+        "yearModel": {
+          "type": "number",
+          "description": "Ano do modelo"
+        },
+        "color": {
+          "type": "string",
+          "description": "Cor do veículo",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "mileage": {
+          "type": "number",
+          "description": "Quilometragem em km"
+        },
+        "entryDate": {
+          "type": "string",
+          "description": "Data de entrada no formato YYYY-MM-DD",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+        },
+        "status": {
+          "type": "string",
+          "description": "Situação atual do veículo no pátio",
+          "enum": ["em_preparacao", "disponivel", "vendido"]
+        },
+        "purchaseCost": {
+          "type": "number",
+          "description": "Valor de aquisição em reais"
+        },
+        "expenses": {
+          "type": "array",
+          "description": "Lista limitada (máximo 30 itens) de despesas de preparação"
+        },
+        "minProfit": {
+          "type": "number",
+          "description": "Lucro mínimo desejado em reais"
+        },
+        "idealProfit": {
+          "type": "number",
+          "description": "Lucro ideal alvo em reais"
+        },
+        "fipePrice": {
+          "type": "number",
+          "description": "Valor de referência na Tabela FIPE em reais"
+        },
+        "imageUrl": {
+          "type": "string",
+          "description": "Caminho ou URL da foto do veículo",
+          "maxLength": 500
+        },
+        "sale": {
+          "type": "object",
+          "description": "Dados da venda concluída"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Timestamp do servidor na criação"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Timestamp do servidor na última atualização"
+        }
+      },
+      "required": [
+        "id",
+        "ownerId",
+        "plate",
+        "brand",
+        "model",
+        "yearFab",
+        "yearModel",
+        "color",
+        "mileage",
+        "entryDate",
+        "status",
+        "purchaseCost",
+        "expenses",
+        "minProfit",
+        "idealProfit",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "AllowedUser": {
+      "title": "AllowedUser",
+      "description": "Usuário autorizado por e-mail Google com nível de acesso RBAC (ADMIN, EDITOR ou VIEWER) e flag de ativação.",
+      "type": "object",
+      "properties": {
+        "email": {
+          "type": "string",
+          "description": "E-mail Google normalizado em minúsculas (também usado como ID do documento)",
+          "minLength": 5,
+          "maxLength": 128,
+          "pattern": "^[^/\\s@]+@[^/\\s@]+\\.[^/\\s@]+$"
+        },
+        "name": {
+          "type": "string",
+          "description": "Nome de identificação do usuário",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "role": {
+          "type": "string",
+          "description": "Nível de acesso RBAC no sistema",
+          "enum": ["ADMIN", "EDITOR", "VIEWER"]
+        },
+        "active": {
+          "type": "boolean",
+          "description": "Indica se o acesso do usuário está ativo"
+        },
+        "isMaster": {
+          "type": "boolean",
+          "description": "Indica se é o Administrador Master imutável"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Timestamp do servidor na criação"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Timestamp do servidor na última atualização"
+        }
+      },
+      "required": [
+        "email",
+        "name",
+        "role",
+        "active",
+        "isMaster",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/vehicles/{vehicleId}": {
+      "schema": {
+        "$ref": "#/entities/Vehicle"
+      },
+      "description": "Coleção principal de veículos da loja protegida por RBAC (leitura para usuários ativos, escrita para EDITOR/ADMIN e exclusão apenas para ADMIN)."
+    },
+    "/allowed_users/{userEmail}": {
+      "schema": {
+        "$ref": "#/entities/AllowedUser"
+      },
+      "description": "Lista de controle de acesso por e-mail Google gerenciada exclusivamente pelo ADMIN, com o usuário Master albuquerque1213@gmail.com protegido contra remoção ou rebaixamento."
+    }
+  }
+}
