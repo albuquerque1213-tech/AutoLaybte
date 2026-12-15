@@ -29,6 +29,7 @@ import {
   updateVehicleInFirestore,
   updateVehicleStatusInFirestore,
 } from './utils/firestoreVehicles';
+import { exportBackupWorkbook } from './utils/exportBackup';
 import { pickDefaultCostVehicleId } from './utils/pricing';
 import { getUniqueSalespeople } from './utils/sales';
 import { readExistingLocalVehicles } from './utils/storage';
@@ -42,6 +43,7 @@ import { OwnerDashboardView } from './components/OwnerDashboardView';
 import { UserManagementView } from './components/UserManagementView';
 import { AccessRestrictedScreen, LoginScreen } from './components/LoginScreen';
 import { BrandLogo } from './components/BrandLogo';
+import { OfflineIndicator } from './components/OfflineIndicator';
 
 function formatActionError(error: unknown, fallback: string): string {
   const raw = error instanceof Error ? error.message : String(error ?? '');
@@ -493,6 +495,25 @@ export default function App() {
     }
   };
 
+  const handleExportBackup = () => {
+    if (effectiveRole !== 'ADMIN') return;
+    setActionError(null);
+    try {
+      const { summary } = exportBackupWorkbook({
+        vehicles,
+        allowedUsers,
+        exportedBy: normalizedUserEmail || user?.email || 'Administrador',
+      });
+      setFeedbackMessage(
+        `Backup exportado em planilha (${summary.vehiclesCount} veículos, ${summary.expensesCount} despesas, ${summary.salesCount} vendas e ${summary.usersCount} usuários).`
+      );
+    } catch (error) {
+      setActionError(
+        formatActionError(error, 'Não foi possível gerar a planilha completa de backup.')
+      );
+    }
+  };
+
   const handleAddAllowedUser = async (input: {
     email: string;
     name: string;
@@ -530,7 +551,7 @@ export default function App() {
         onSignOut={() => void handleSignOut()}
       />
 
-      <main className="mx-auto max-w-[1160px] px-4 py-6 sm:px-6">
+      <main className="mx-auto max-w-[1160px] px-4 pt-4 pb-24 sm:px-6 sm:py-6">
         {actionError && (
           <div
             role="alert"
@@ -567,11 +588,13 @@ export default function App() {
             vehicles={vehicles}
             canCreate={permissions.canCreate}
             canEdit={permissions.canEdit}
+            isAdmin={effectiveRole === 'ADMIN'}
             onInspectVehicle={(car) => setSelectedModalVehicleId(car.id)}
             onEditCosts={handleEditCosts}
             onNewVehicle={handleOpenNewVehicle}
             onOpenRegisterSale={() => handleOpenRegisterSale()}
             onNavigateTab={handleSelectTab}
+            onExportBackup={effectiveRole === 'ADMIN' ? handleExportBackup : undefined}
           />
         )}
 
@@ -624,6 +647,7 @@ export default function App() {
             onAddUser={handleAddAllowedUser}
             onUpdateUser={handleUpdateAllowedUser}
             onDeleteUser={handleDeleteAllowedUser}
+            onExportBackup={effectiveRole === 'ADMIN' ? handleExportBackup : undefined}
           />
         )}
       </main>
@@ -655,6 +679,7 @@ export default function App() {
           onConfirmSale={handleConfirmSale}
         />
       )}
+      <OfflineIndicator />
     </div>
   );
 }

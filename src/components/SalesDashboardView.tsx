@@ -44,13 +44,13 @@ export function SalesDashboardView({
           Vendas
         </h1>
 
-        <div className="flex flex-wrap items-center gap-2.5">
+        <div className="flex w-full flex-wrap items-center gap-2.5 sm:w-auto">
           <select
             id="sales-period-filter"
             aria-label="Filtrar período de vendas"
             value={periodFilter}
             onChange={(e) => setPeriodFilter(e.target.value as SalePeriodFilter)}
-            className="cursor-pointer rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-800 focus:border-slate-900 focus:outline-none"
+            className="min-h-[40px] flex-1 cursor-pointer rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-800 focus:border-slate-900 focus:outline-none sm:min-h-0 sm:flex-initial"
           >
             {Object.entries(SALE_PERIOD_LABELS).map(([key, label]) => (
               <option key={key} value={key}>
@@ -65,7 +65,7 @@ export function SalesDashboardView({
               aria-label="Filtrar por vendedor"
               value={salespersonFilter}
               onChange={(e) => setSalespersonFilter(e.target.value)}
-              className="cursor-pointer rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-800 focus:border-slate-900 focus:outline-none"
+              className="min-h-[40px] flex-1 cursor-pointer rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-800 focus:border-slate-900 focus:outline-none sm:min-h-0 sm:flex-initial"
             >
               <option value="todos">Todos os vendedores</option>
               {salespeople.map((name) => (
@@ -81,7 +81,7 @@ export function SalesDashboardView({
               type="button"
               onClick={onOpenRegisterSale}
               disabled={!hasAvailableToSell}
-              className="inline-flex cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-lg bg-slate-900 px-3.5 py-1.5 text-xs font-medium text-white transition-colors hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-50"
+              className="inline-flex min-h-[40px] w-full cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap rounded-lg bg-slate-900 px-3.5 py-1.5 text-xs font-medium text-white transition-colors hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-50 sm:min-h-0 sm:w-auto"
             >
               <Plus className="h-3.5 w-3.5" aria-hidden="true" />
               <span>Registrar Venda</span>
@@ -328,7 +328,61 @@ export function SalesDashboardView({
               </h2>
             </div>
 
-            <div className="overflow-x-auto">
+            {/* Mobile Compact Sales List */}
+            <ul className="divide-y divide-slate-100 sm:hidden">
+              {metrics.soldItems.map((item) => (
+                <li key={item.vehicle.id} className="p-4">
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="min-w-0">
+                      <span className="block font-mono text-[11px] text-slate-400 tabular-nums">
+                        {formatDateBR(item.saleDate)} · {item.salesperson}
+                      </span>
+                      <p className="mt-0.5 truncate font-display text-sm font-bold text-slate-900">
+                        {item.vehicle.brand} {item.vehicle.model}
+                      </p>
+                      <p className="mt-0.5 truncate text-xs text-slate-500">
+                        {item.buyerName} · {PAYMENT_METHOD_LABELS[item.paymentMethod]}
+                      </p>
+                    </div>
+                    <MercosulPlate plate={item.vehicle.plate} size="sm" />
+                  </div>
+
+                  <div className="mt-3 flex items-center justify-between gap-3 border-t border-slate-100 pt-2.5 text-xs tabular-nums">
+                    <div className="flex items-center gap-4">
+                      <div>
+                        <span className="block text-[10px] text-slate-400">Venda</span>
+                        <span className="font-mono font-semibold text-slate-900">
+                          {formatBRL(item.salePrice)}
+                        </span>
+                      </div>
+                      <div>
+                        <span className="block text-[10px] text-slate-400">Lucro</span>
+                        <span
+                          className={`font-mono font-bold ${
+                            item.netProfit >= 0 ? 'text-emerald-700' : 'text-red-600'
+                          }`}
+                        >
+                          {item.netProfit >= 0 ? '+' : ''}
+                          {formatBRL(item.netProfit)}
+                        </span>
+                      </div>
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={() => onInspectVehicle(item.vehicle)}
+                      aria-label={`Ver detalhes de venda de ${item.vehicle.brand} ${item.vehicle.model}`}
+                      className="inline-flex min-h-[40px] cursor-pointer items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
+                    >
+                      <Eye className="h-3.5 w-3.5" aria-hidden="true" />
+                      <span>Detalhes</span>
+                    </button>
+                  </div>
+                </li>
+              ))}
+            </ul>
+
+            <div className="hidden overflow-x-auto sm:block">
               <table className="w-full border-collapse text-left text-xs">
                 <thead>
                   <tr className="border-b border-slate-200 bg-slate-50/60 font-semibold text-slate-500">

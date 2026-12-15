@@ -77,7 +77,7 @@ export function SalesDetailModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/50 p-4 backdrop-blur-xs"
+      className="fixed inset-0 z-50 flex items-end justify-center bg-slate-950/50 p-0 backdrop-blur-xs sm:items-center sm:p-4"
       onClick={() => {
         if (!reverting) onClose();
       }}
@@ -87,16 +87,18 @@ export function SalesDetailModal({
         aria-modal="true"
         aria-labelledby="sales-modal-title"
         onClick={(e) => e.stopPropagation()}
-        className="flex max-h-[90vh] w-full max-w-3xl flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xl"
+        className="flex max-h-[92dvh] w-full max-w-3xl flex-col overflow-hidden rounded-t-3xl border border-slate-200 bg-white shadow-xl sm:max-h-[90vh] sm:rounded-2xl"
       >
+        <div className="mx-auto mt-2.5 h-1 w-10 shrink-0 rounded-full bg-slate-200 sm:hidden" aria-hidden="true" />
+
         {/* Top Modal Header */}
-        <div className="flex items-start justify-between gap-4 border-b border-slate-200 px-6 py-5">
-          <div className="flex flex-wrap items-center gap-4">
+        <div className="flex items-start justify-between gap-4 border-b border-slate-200 px-5 py-4 sm:px-6 sm:py-5">
+          <div className="flex flex-wrap items-center gap-3 sm:gap-4">
             <MercosulPlate plate={vehicle.plate} size="lg" />
             <div>
               <h2
                 id="sales-modal-title"
-                className="font-display text-xl font-bold text-slate-900 sm:text-2xl"
+                className="font-display text-lg font-bold text-slate-900 sm:text-2xl"
               >
                 {vehicle.brand} {vehicle.model}
               </h2>
@@ -119,7 +121,7 @@ export function SalesDetailModal({
         </div>
 
         {/* Scrollable Content */}
-        <div className="flex-1 space-y-6 overflow-y-auto px-6 py-6">
+        <div className="flex-1 space-y-6 overflow-y-auto px-5 py-5 sm:px-6 sm:py-6">
           {/* Quick Visual + Status */}
           <div className="grid grid-cols-1 gap-5 sm:grid-cols-12 sm:items-center">
             <div className="aspect-[4/3] overflow-hidden rounded-xl border border-slate-200 bg-slate-100 sm:col-span-5">
@@ -362,7 +364,7 @@ export function SalesDetailModal({
         </div>
 
         {/* Footer */}
-        <div className="border-t border-slate-200 bg-slate-50 px-6 py-4">
+        <div className="border-t border-slate-200 bg-slate-50 px-5 pt-3.5 pb-[calc(0.875rem+env(safe-area-inset-bottom))] sm:px-6 sm:py-4">
           {revertError && (
             <p role="alert" className="mb-3 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs font-medium text-red-800">
               {revertError}

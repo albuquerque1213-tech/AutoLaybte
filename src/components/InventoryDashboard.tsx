@@ -153,7 +153,7 @@ export function InventoryDashboard({
           <div
             role="tablist"
             aria-label="Filtrar veículos por status"
-            className="flex flex-wrap items-center gap-1 rounded-lg border border-slate-200 bg-slate-100/70 p-1"
+            className="no-scrollbar flex w-full flex-nowrap items-center gap-1 overflow-x-auto rounded-lg border border-slate-200 bg-slate-100/70 p-1 sm:w-auto sm:flex-wrap"
           >
             {filterTabs.map((tab) => {
               const isActive = statusFilter === tab.id;
@@ -164,7 +164,7 @@ export function InventoryDashboard({
                   role="tab"
                   aria-selected={isActive}
                   onClick={() => setStatusFilter(tab.id)}
-                  className={`cursor-pointer whitespace-nowrap rounded-md px-2.5 py-1 text-xs font-medium transition-colors ${
+                  className={`min-h-[36px] shrink-0 cursor-pointer whitespace-nowrap rounded-md px-2.5 py-1 text-xs font-medium transition-colors sm:min-h-0 ${
                     isActive
                       ? 'bg-white text-slate-900 shadow-xs'
                       : 'text-slate-600 hover:text-slate-900'
@@ -179,13 +179,13 @@ export function InventoryDashboard({
             })}
           </div>
 
-          <div className="flex flex-wrap items-center gap-2.5">
+          <div className="flex w-full flex-wrap items-center justify-between gap-2.5 sm:w-auto sm:justify-start">
             <select
               id="catalog-sort-select"
               aria-label="Ordenar catálogo"
               value={sortBy}
               onChange={(e) => setSortBy(e.target.value as CatalogSortOption)}
-              className="cursor-pointer rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 focus:border-slate-900 focus:outline-none"
+              className="min-h-[40px] flex-1 cursor-pointer rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 focus:border-slate-900 focus:outline-none sm:min-h-0 sm:flex-initial"
             >
               <option value="recentes">Mais recentes</option>
               <option value="menor_preco">Menor preço</option>
@@ -194,40 +194,42 @@ export function InventoryDashboard({
               <option value="mais_dias">Mais tempo no pátio</option>
             </select>
 
-            <span className="text-xs text-slate-400 tabular-nums">
-              {gridVehicles.length}/{vehicles.length}
-            </span>
-            <div
-              role="group"
-              aria-label="Modo de visualização"
-              className="flex items-center gap-0.5 rounded-lg border border-slate-200 bg-white p-0.5"
-            >
-              <button
-                type="button"
-                onClick={() => setViewMode('grade')}
-                aria-label="Visualização em grade"
-                aria-pressed={viewMode === 'grade'}
-                className={`cursor-pointer rounded-md p-1.5 transition-colors ${
-                  viewMode === 'grade'
-                    ? 'bg-slate-900 text-white'
-                    : 'text-slate-500 hover:text-slate-900'
-                }`}
+            <div className="flex items-center gap-2.5">
+              <span className="text-xs text-slate-400 tabular-nums">
+                {gridVehicles.length}/{vehicles.length}
+              </span>
+              <div
+                role="group"
+                aria-label="Modo de visualização"
+                className="flex items-center gap-0.5 rounded-lg border border-slate-200 bg-white p-0.5"
               >
-                <LayoutGrid className="h-3.5 w-3.5" aria-hidden="true" />
-              </button>
-              <button
-                type="button"
-                onClick={() => setViewMode('lista')}
-                aria-label="Visualização em lista"
-                aria-pressed={viewMode === 'lista'}
-                className={`cursor-pointer rounded-md p-1.5 transition-colors ${
-                  viewMode === 'lista'
-                    ? 'bg-slate-900 text-white'
-                    : 'text-slate-500 hover:text-slate-900'
-                }`}
-              >
-                <List className="h-3.5 w-3.5" aria-hidden="true" />
-              </button>
+                <button
+                  type="button"
+                  onClick={() => setViewMode('grade')}
+                  aria-label="Visualização em grade"
+                  aria-pressed={viewMode === 'grade'}
+                  className={`flex h-9 w-9 cursor-pointer items-center justify-center rounded-md transition-colors sm:h-auto sm:w-auto sm:p-1.5 ${
+                    viewMode === 'grade'
+                      ? 'bg-slate-900 text-white'
+                      : 'text-slate-500 hover:text-slate-900'
+                  }`}
+                >
+                  <LayoutGrid className="h-3.5 w-3.5" aria-hidden="true" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setViewMode('lista')}
+                  aria-label="Visualização em lista"
+                  aria-pressed={viewMode === 'lista'}
+                  className={`flex h-9 w-9 cursor-pointer items-center justify-center rounded-md transition-colors sm:h-auto sm:w-auto sm:p-1.5 ${
+                    viewMode === 'lista'
+                      ? 'bg-slate-900 text-white'
+                      : 'text-slate-500 hover:text-slate-900'
+                  }`}
+                >
+                  <List className="h-3.5 w-3.5" aria-hidden="true" />
+                </button>
+              </div>
             </div>
           </div>
         </div>
@@ -316,7 +318,82 @@ export function InventoryDashboard({
           </div>
         ) : (
           <div className="overflow-hidden rounded-xl border border-slate-200 bg-white">
-            <div className="overflow-x-auto">
+            {/* Mobile Compact List Rows */}
+            <ul className="divide-y divide-slate-100 sm:hidden">
+              {gridVehicles.map((vehicle) => {
+                const pricing = calculateVehiclePricing(vehicle);
+                const statusTone =
+                  vehicle.status === 'disponivel'
+                    ? 'text-emerald-700'
+                    : vehicle.status === 'em_preparacao'
+                      ? 'text-amber-700'
+                      : 'text-slate-500';
+                return (
+                  <li key={vehicle.id} className="p-4">
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="min-w-0">
+                        <span className={`block text-[11px] font-medium ${statusTone}`}>
+                          {VEHICLE_STATUS_LABELS[vehicle.status]}
+                        </span>
+                        <p className="mt-0.5 truncate font-display text-sm font-bold text-slate-900">
+                          {vehicle.brand} {vehicle.model}
+                        </p>
+                        <p className="mt-0.5 truncate text-xs text-slate-400 tabular-nums">
+                          {vehicle.yearFab}/{vehicle.yearModel} · {formatMileage(vehicle.mileage)} ·{' '}
+                          {vehicle.color}
+                        </p>
+                      </div>
+                      <MercosulPlate plate={vehicle.plate} size="sm" />
+                    </div>
+
+                    <div className="mt-3 grid grid-cols-3 gap-2 border-t border-slate-100 pt-2.5 text-xs tabular-nums">
+                      <div>
+                        <span className="block text-[10px] text-slate-400">Sugerido</span>
+                        <span className="font-mono font-bold text-emerald-700">
+                          {formatBRL(pricing.suggestedPrice)}
+                        </span>
+                      </div>
+                      <div>
+                        <span className="block text-[10px] text-slate-400">Mínimo</span>
+                        <span className="font-mono font-semibold text-amber-700">
+                          {formatBRL(pricing.minPrice)}
+                        </span>
+                      </div>
+                      <div className="text-right">
+                        <span className="block text-[10px] text-slate-400">FIPE</span>
+                        <span className="font-mono font-medium text-slate-600">
+                          {vehicle.fipePrice && vehicle.fipePrice > 0
+                            ? formatBRL(vehicle.fipePrice)
+                            : '—'}
+                        </span>
+                      </div>
+                    </div>
+
+                    <div className="mt-3 flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => onInspectVehicle(vehicle)}
+                        className="inline-flex min-h-[40px] flex-1 cursor-pointer items-center justify-center rounded-lg bg-slate-900 px-3 py-1.5 text-xs font-medium text-white hover:bg-slate-800"
+                      >
+                        Consultar
+                      </button>
+                      {canEdit && (
+                        <button
+                          type="button"
+                          onClick={() => onEditVehicle(vehicle)}
+                          aria-label={`Editar custos de ${vehicle.brand} ${vehicle.model}`}
+                          className="inline-flex min-h-[40px] cursor-pointer items-center justify-center rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
+                        >
+                          Custos
+                        </button>
+                      )}
+                    </div>
+                  </li>
+                );
+              })}
+            </ul>
+
+            <div className="hidden overflow-x-auto sm:block">
               <table className="w-full border-collapse text-left text-sm">
                 <thead>
                   <tr className="border-b border-slate-100 text-xs font-medium text-slate-500">

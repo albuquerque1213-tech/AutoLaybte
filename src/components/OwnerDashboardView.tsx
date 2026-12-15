@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { ArrowUpRight, Eye, Plus, SlidersHorizontal } from 'lucide-react';
+import { ArrowUpRight, Download, Eye, Plus, SlidersHorizontal } from 'lucide-react';
 import { VEHICLE_STATUS_LABELS, type Vehicle } from '../types/vehicle';
 import {
   calculateOwnerDashboardMetrics,
@@ -17,11 +17,13 @@ interface OwnerDashboardViewProps {
   vehicles: Vehicle[];
   canCreate?: boolean;
   canEdit?: boolean;
+  isAdmin?: boolean;
   onInspectVehicle: (vehicle: Vehicle) => void;
   onEditCosts: (vehicle: Vehicle) => void;
   onNewVehicle: () => void;
   onOpenRegisterSale: () => void;
   onNavigateTab: (tab: 'estoque' | 'vendas' | 'custos') => void;
+  onExportBackup?: () => void;
 }
 
 type StockSortKey = 'dias' | 'capital' | 'margem';
@@ -30,11 +32,13 @@ export function OwnerDashboardView({
   vehicles,
   canCreate = true,
   canEdit = true,
+  isAdmin = false,
   onInspectVehicle,
   onEditCosts,
   onNewVehicle,
   onOpenRegisterSale,
   onNavigateTab,
+  onExportBackup,
 }: OwnerDashboardViewProps) {
   const [stockSort, setStockSort] = useState<StockSortKey>('dias');
   const [sellerSort, setSellerSort] = useState<SellerSortKey>('lucro');
@@ -70,13 +74,13 @@ export function OwnerDashboardView({
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2.5">
+        <div className="flex w-full flex-wrap items-center gap-2.5 sm:w-auto">
           <select
             id="owner-period-filter"
             aria-label="Filtrar período de vendas"
             value={periodFilter}
             onChange={(e) => setPeriodFilter(e.target.value as SalePeriodFilter)}
-            className="cursor-pointer rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-800 focus:border-slate-900 focus:outline-none"
+            className="min-h-[40px] flex-1 cursor-pointer rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-800 focus:border-slate-900 focus:outline-none sm:min-h-0 sm:flex-initial"
           >
             {Object.entries(SALE_PERIOD_LABELS).map(([key, label]) => (
               <option key={key} value={key}>
@@ -85,12 +89,24 @@ export function OwnerDashboardView({
             ))}
           </select>
 
+          {isAdmin && onExportBackup && (
+            <button
+              type="button"
+              onClick={onExportBackup}
+              title="Baixar planilha completa (.xlsx) de backup"
+              className="inline-flex min-h-[40px] cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 transition-colors hover:bg-slate-50 hover:text-slate-900 sm:min-h-0"
+            >
+              <Download className="h-3.5 w-3.5 text-slate-500" aria-hidden="true" />
+              <span>Exportar Dados</span>
+            </button>
+          )}
+
           {canEdit && (
             <button
               type="button"
               onClick={onOpenRegisterSale}
               disabled={metrics.activeCount === 0}
-              className="inline-flex cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-lg bg-slate-900 px-3.5 py-1.5 text-xs font-medium text-white transition-colors hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-50"
+              className="inline-flex min-h-[40px] w-full cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap rounded-lg bg-slate-900 px-3.5 py-1.5 text-xs font-medium text-white transition-colors hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-50 sm:min-h-0 sm:w-auto"
             >
               <Plus className="h-3.5 w-3.5" aria-hidden="true" />
               <span>Registrar Venda</span>
@@ -229,8 +245,91 @@ export function OwnerDashboardView({
               )}
             </div>
           ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full border-collapse text-left text-xs">
+            <>
+              {/* Mobile Active Stock Health Rows */}
+              <ul className="divide-y divide-slate-100 sm:hidden">
+                {sortedStock.map((item) => {
+                  const statusColor =
+                    item.vehicle.status === 'disponivel'
+                      ? 'text-emerald-700'
+                      : 'text-amber-700';
+                  const statusShort =
+                    item.vehicle.status === 'disponivel'
+                      ? 'Disponível'
+                      : VEHICLE_STATUS_LABELS[item.vehicle.status];
+                  const agingColor =
+                    item.agingLevel === 'critico'
+                      ? 'text-red-600 font-semibold'
+                      : item.agingLevel === 'atencao'
+                        ? 'text-amber-700 font-semibold'
+                        : 'text-slate-600';
+                  const agingText =
+                    item.agingLevel === 'critico'
+                      ? `${item.daysInStock}d · Crítico`
+                      : item.agingLevel === 'atencao'
+                        ? `${item.daysInStock}d · Atenção`
+                        : `${item.daysInStock}d`;
+                  return (
+                    <li key={item.vehicle.id} className="p-4">
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="min-w-0">
+                          <p className="truncate text-sm font-semibold text-slate-900">
+                            {item.vehicle.brand} {item.vehicle.model}
+                          </p>
+                          <p className="mt-0.5 text-xs text-slate-400">
+                            <span className="font-mono">{formatPlateDisplay(item.vehicle.plate)}</span>{' '}
+                            · <span className={`font-medium ${statusColor}`}>{statusShort}</span>
+                          </p>
+                        </div>
+                        <span className={`shrink-0 font-mono text-xs tabular-nums ${agingColor}`}>
+                          {agingText}
+                        </span>
+                      </div>
+
+                      <div className="mt-2.5 flex items-center justify-between gap-3 border-t border-slate-100 pt-2.5 text-xs tabular-nums">
+                        <div className="flex items-center gap-4">
+                          <div>
+                            <span className="block text-[10px] text-slate-400">Investido</span>
+                            <span className="font-mono text-slate-700">
+                              {formatBRL(item.pricing.totalInvested)}
+                            </span>
+                          </div>
+                          <div>
+                            <span className="block text-[10px] text-slate-400">Sugerido</span>
+                            <span className="font-mono font-semibold text-slate-900">
+                              {formatBRL(item.pricing.suggestedPrice)}
+                            </span>
+                          </div>
+                        </div>
+
+                        <div className="flex items-center gap-1">
+                          {canEdit && (
+                            <button
+                              type="button"
+                              onClick={() => onEditCosts(item.vehicle)}
+                              aria-label={`Editar custos de ${item.vehicle.brand} ${item.vehicle.model}`}
+                              className="inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-50"
+                            >
+                              <SlidersHorizontal className="h-3.5 w-3.5" aria-hidden="true" />
+                            </button>
+                          )}
+                          <button
+                            type="button"
+                            onClick={() => onInspectVehicle(item.vehicle)}
+                            aria-label={`Consultar ${item.vehicle.brand} ${item.vehicle.model}`}
+                            className="inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-50"
+                          >
+                            <Eye className="h-3.5 w-3.5" aria-hidden="true" />
+                          </button>
+                        </div>
+                      </div>
+                    </li>
+                  );
+                })}
+              </ul>
+
+              <div className="hidden overflow-x-auto sm:block">
+                <table className="w-full border-collapse text-left text-xs">
                 <thead>
                   <tr className="border-b border-slate-200 bg-slate-50/60 font-semibold text-slate-500">
                     <th scope="col" className="px-4 py-2.5">
@@ -331,6 +430,7 @@ export function OwnerDashboardView({
                 </tbody>
               </table>
             </div>
+            </>
           )}
         </section>
 

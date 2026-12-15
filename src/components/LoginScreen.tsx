@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Loader2, LogOut, ShieldAlert } from 'lucide-react';
 import { BrandLogo } from './BrandLogo';
+import { PWAInstallButton } from './PWAInstallButton';
 
 interface LoginScreenProps {
   signingIn: boolean;
@@ -72,7 +73,7 @@ export function LoginScreen({
   return (
     <div className="flex min-h-screen flex-col bg-[#F5F5F7] text-[#1D1D1F]">
       {/* Quiet Apple-style Header */}
-      <header className="mx-auto flex w-full max-w-[1200px] items-center justify-between gap-8 px-6 py-6 sm:px-10">
+      <header className="mx-auto flex w-full max-w-[1200px] items-center justify-between gap-4 px-4 py-4 sm:gap-8 sm:px-10 sm:py-6">
         <BrandLogo size="md" />
         <span className="text-xs font-medium text-slate-500 whitespace-nowrap shrink-0">
           Gestão Automotiva
@@ -80,7 +81,7 @@ export function LoginScreen({
       </header>
 
       {/* Structured 12-Column Split */}
-      <main className="mx-auto grid w-full max-w-[1200px] flex-1 grid-cols-1 items-stretch gap-8 px-6 pb-10 sm:px-10 lg:grid-cols-12 lg:gap-12">
+      <main className="mx-auto grid w-full max-w-[1200px] flex-1 grid-cols-1 items-stretch gap-6 px-4 pb-8 sm:gap-8 sm:px-10 sm:pb-10 lg:grid-cols-12 lg:gap-12">
         {/* Left Column: Editorial Hierarchy + Auth Surface */}
         <div className="flex flex-col justify-between py-2 lg:col-span-6 lg:py-4">
           <div>
@@ -160,12 +161,16 @@ export function LoginScreen({
               )}
               <span>{signingIn ? 'Conectando...' : 'Entrar com o Google'}</span>
             </button>
+
+            <div className="mt-2.5 empty:hidden sm:hidden">
+              <PWAInstallButton variant="card" />
+            </div>
           </section>
         </div>
 
         {/* Right Column: Architectural Automotive Showroom Frame */}
         <div className="lg:col-span-6">
-          <div className="relative h-[300px] overflow-hidden rounded-3xl border border-slate-200/80 bg-gradient-to-br from-slate-200 via-slate-100 to-slate-300 sm:h-[400px] lg:h-full lg:min-h-[580px]">
+          <div className="relative h-[220px] overflow-hidden rounded-3xl border border-slate-200/80 bg-gradient-to-br from-slate-200 via-slate-100 to-slate-300 sm:h-[400px] lg:h-full lg:min-h-[580px]">
             {!imgFailed && (
               <img
                 src="/src/assets/images/hero_autolabyte_showroom_1797265381239.jpg"

@@ -157,7 +157,7 @@ export function RegisterSaleModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/50 p-4 backdrop-blur-xs"
+      className="fixed inset-0 z-50 flex items-end justify-center bg-slate-950/50 p-0 backdrop-blur-xs sm:items-center sm:p-4"
       onClick={() => {
         if (!saving) onClose();
       }}
@@ -167,9 +167,10 @@ export function RegisterSaleModal({
         aria-modal="true"
         aria-labelledby="register-sale-title"
         onClick={(e) => e.stopPropagation()}
-        className="flex max-h-[90vh] w-full max-w-xl flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xl"
+        className="flex max-h-[92dvh] w-full max-w-xl flex-col overflow-hidden rounded-t-3xl border border-slate-200 bg-white shadow-xl sm:max-h-[90vh] sm:rounded-2xl"
       >
-        <div className="flex items-center justify-between gap-4 border-b border-slate-100 px-6 py-4">
+        <div className="mx-auto mt-2.5 h-1 w-10 shrink-0 rounded-full bg-slate-200 sm:hidden" aria-hidden="true" />
+        <div className="flex items-center justify-between gap-4 border-b border-slate-100 px-5 py-3.5 sm:px-6 sm:py-4">
           <h2
             id="register-sale-title"
             className="font-display text-base font-bold text-slate-900"
@@ -201,7 +202,7 @@ export function RegisterSaleModal({
             </button>
           </div>
         ) : (
-          <form onSubmit={(e) => void handleSubmit(e)} noValidate className="flex-1 space-y-4 overflow-y-auto p-6">
+          <form onSubmit={(e) => void handleSubmit(e)} noValidate className="flex-1 space-y-4 overflow-y-auto p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] sm:p-6">
             {submitError && (
               <div
                 role="alert"
@@ -459,14 +460,14 @@ export function RegisterSaleModal({
                 type="button"
                 disabled={saving}
                 onClick={onClose}
-                className="cursor-pointer rounded-lg border border-slate-200 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50"
+                className="min-h-[44px] cursor-pointer rounded-lg border border-slate-200 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50 sm:min-h-0"
               >
                 Cancelar
               </button>
               <button
                 type="submit"
                 disabled={saving}
-                className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg bg-slate-900 px-5 py-2 text-sm font-semibold text-white hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-60"
+                className="inline-flex min-h-[44px] flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-lg bg-slate-900 px-5 py-2 text-sm font-semibold text-white hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-60 sm:min-h-0 sm:flex-initial"
               >
                 {saving ? (
                   <>

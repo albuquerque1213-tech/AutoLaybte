@@ -107,7 +107,7 @@ export function VehicleCard({
           <button
             type="button"
             onClick={() => onInspect(vehicle)}
-            className="cursor-pointer rounded-lg bg-slate-900 px-3 py-1.5 text-xs font-medium text-white transition-colors hover:bg-slate-800"
+            className="inline-flex min-h-[44px] flex-1 cursor-pointer items-center justify-center rounded-lg bg-slate-900 px-3 py-2 text-xs font-medium text-white transition-colors hover:bg-slate-800 sm:min-h-0 sm:flex-initial sm:py-1.5"
           >
             Consultar Venda
           </button>
@@ -116,7 +116,7 @@ export function VehicleCard({
               type="button"
               onClick={() => onEditCosts(vehicle)}
               aria-label={`Editar custos de ${vehicle.brand} ${vehicle.model}`}
-              className="cursor-pointer px-2 py-1.5 text-xs font-medium text-slate-500 transition-colors hover:text-slate-900"
+              className="inline-flex min-h-[44px] cursor-pointer items-center justify-center rounded-lg px-3 py-2 text-xs font-medium text-slate-600 transition-colors hover:text-slate-900 sm:min-h-0 sm:px-2 sm:py-1.5 sm:text-slate-500"
             >
               Custos
             </button>

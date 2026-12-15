@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Loader2, Lock, Plus, ShieldCheck, Trash2, UserCheck, UserX } from 'lucide-react';
+import { Download, Loader2, Lock, Plus, ShieldCheck, Trash2, UserCheck, UserX } from 'lucide-react';
 import { ROLE_LABELS, type AllowedUser, type UserRole } from '../types/auth';
 import { isValidEmailAddress } from '../utils/firestoreUsers';
 
@@ -13,6 +13,7 @@ interface UserManagementViewProps {
     updates: Partial<Pick<AllowedUser, 'name' | 'role' | 'active'>>
   ) => Promise<void>;
   onDeleteUser: (email: string) => Promise<void>;
+  onExportBackup?: () => void;
 }
 
 const ROLE_BADGE_STYLES: Record<UserRole, string> = {
@@ -28,6 +29,7 @@ export function UserManagementView({
   onAddUser,
   onUpdateUser,
   onDeleteUser,
+  onExportBackup,
 }: UserManagementViewProps) {
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
@@ -118,9 +120,22 @@ export function UserManagementView({
             Lista de contas Google autorizadas e controle de permissões por nível
           </p>
         </div>
-        <span className="font-mono text-xs font-medium text-slate-500 tabular-nums">
-          {activeCount} {activeCount === 1 ? 'ativo' : 'ativos'} · {users.length} total
-        </span>
+        <div className="flex flex-wrap items-center gap-3">
+          <span className="font-mono text-xs font-medium text-slate-500 tabular-nums">
+            {activeCount} {activeCount === 1 ? 'ativo' : 'ativos'} · {users.length} total
+          </span>
+          {onExportBackup && (
+            <button
+              type="button"
+              onClick={onExportBackup}
+              title="Baixar planilha completa (.xlsx) de backup"
+              className="inline-flex cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 transition-colors hover:bg-slate-50 hover:text-slate-900"
+            >
+              <Download className="h-3.5 w-3.5 text-slate-500" aria-hidden="true" />
+              <span>Exportar Dados</span>
+            </button>
+          )}
+        </div>
       </div>
 
       {/* Role Summary Strip */}
@@ -224,7 +239,7 @@ export function UserManagementView({
             <button
               type="submit"
               disabled={submitting}
-              className="inline-flex w-full cursor-pointer items-center justify-center gap-1.5 rounded-lg bg-slate-900 px-3.5 py-2 text-sm font-medium text-white transition-colors hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-60"
+              className="inline-flex min-h-[44px] w-full cursor-pointer items-center justify-center gap-1.5 rounded-lg bg-slate-900 px-3.5 py-2 text-sm font-medium text-white transition-colors hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-60 sm:min-h-0"
             >
               {submitting ? (
                 <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
@@ -264,8 +279,131 @@ export function UserManagementView({
             Nenhum usuário cadastrado além do Administrador Master.
           </p>
         ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full border-collapse text-left text-xs">
+          <>
+            {/* Mobile Compact User Cards */}
+            <ul className="divide-y divide-slate-100 sm:hidden">
+              {users.map((item) => {
+                const isBusy = busyEmail === item.email;
+                const isSelf = item.email === currentUserEmail.toLowerCase();
+                const confirmingDelete = confirmDeleteEmail === item.email;
+                return (
+                  <li key={item.email} className="space-y-3 p-4">
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <span className="text-sm font-semibold text-slate-900">
+                            {item.name}
+                          </span>
+                          {item.isMaster && (
+                            <span className="inline-flex items-center gap-1 rounded border border-amber-200 bg-amber-50 px-1.5 py-0.5 text-[10px] font-semibold text-amber-800">
+                              <ShieldCheck className="h-3 w-3" aria-hidden="true" />
+                              Master
+                            </span>
+                          )}
+                          {isSelf && !item.isMaster && (
+                            <span className="text-[11px] text-slate-400">(você)</span>
+                          )}
+                        </div>
+                        <p className="mt-0.5 truncate font-mono text-xs text-slate-500">
+                          {item.email}
+                        </p>
+                      </div>
+                      <span
+                        className={`shrink-0 rounded px-2 py-0.5 text-[11px] font-medium ${
+                          item.active
+                            ? 'bg-emerald-50 text-emerald-700'
+                            : 'bg-slate-100 text-slate-500'
+                        }`}
+                      >
+                        {item.active ? 'Ativo' : 'Inativo'}
+                      </span>
+                    </div>
+
+                    <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-2.5">
+                      {item.isMaster ? (
+                        <span
+                          className={`inline-flex items-center rounded border px-2 py-0.5 text-[11px] font-semibold ${ROLE_BADGE_STYLES[item.role]}`}
+                        >
+                          {item.role}
+                        </span>
+                      ) : (
+                        <select
+                          aria-label={`Alterar nível de acesso de ${item.name}`}
+                          value={item.role}
+                          disabled={isBusy}
+                          onChange={(e) =>
+                            void handleRoleChange(item, e.target.value as UserRole)
+                          }
+                          className="min-h-[38px] cursor-pointer rounded-md border border-slate-200 bg-white px-2.5 py-1 text-xs font-medium text-slate-800 focus:border-slate-900 focus:outline-none disabled:opacity-50"
+                        >
+                          <option value="ADMIN">Administrador</option>
+                          <option value="EDITOR">Editor / Gestor</option>
+                          <option value="VIEWER">Visualizador</option>
+                        </select>
+                      )}
+
+                      {item.isMaster ? (
+                        <span className="inline-flex items-center gap-1 text-[11px] text-slate-400">
+                          <Lock className="h-3 w-3" aria-hidden="true" />
+                          <span>Protegido</span>
+                        </span>
+                      ) : confirmingDelete ? (
+                        <div className="inline-flex items-center gap-2">
+                          <button
+                            type="button"
+                            disabled={isBusy}
+                            onClick={() => void handleConfirmDelete(item.email)}
+                            className="min-h-[36px] cursor-pointer rounded bg-red-600 px-3 py-1 text-xs font-medium text-white hover:bg-red-700 disabled:opacity-50"
+                          >
+                            Confirmar
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setConfirmDeleteEmail(null)}
+                            className="min-h-[36px] cursor-pointer px-2 text-xs text-slate-500 hover:text-slate-900"
+                          >
+                            Voltar
+                          </button>
+                        </div>
+                      ) : (
+                        <div className="inline-flex items-center gap-2">
+                          <button
+                            type="button"
+                            disabled={isBusy}
+                            onClick={() => void handleToggleActive(item)}
+                            className="inline-flex min-h-[38px] cursor-pointer items-center gap-1 rounded-md border border-slate-200 bg-white px-3 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50"
+                          >
+                            {item.active ? (
+                              <>
+                                <UserX className="h-3.5 w-3.5 text-slate-400" aria-hidden="true" />
+                                <span>Desativar</span>
+                              </>
+                            ) : (
+                              <>
+                                <UserCheck className="h-3.5 w-3.5 text-emerald-600" aria-hidden="true" />
+                                <span>Ativar</span>
+                              </>
+                            )}
+                          </button>
+                          <button
+                            type="button"
+                            disabled={isBusy}
+                            onClick={() => setConfirmDeleteEmail(item.email)}
+                            aria-label={`Remover ${item.name}`}
+                            className="inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-md border border-slate-200 text-slate-400 hover:bg-red-50 hover:text-red-600 disabled:opacity-50"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                          </button>
+                        </div>
+                      )}
+                    </div>
+                  </li>
+                );
+              })}
+            </ul>
+
+            <div className="hidden overflow-x-auto sm:block">
+              <table className="w-full border-collapse text-left text-xs">
               <thead>
                 <tr className="border-b border-slate-200 bg-slate-50/60 font-semibold text-slate-500">
                   <th scope="col" className="px-4 py-2.5">
@@ -422,6 +560,7 @@ export function UserManagementView({
               </tbody>
             </table>
           </div>
+          </>
         )}
       </section>
     </div>
